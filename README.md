@@ -7,7 +7,11 @@ loose pieces, point at a corner of the gap, and it shows which piece fits and
 where it lies on the table. Overlapping scans are joined into a map that points
 from the piece to its place.
 
-<img src="docs/detail.jpg" width="300" alt="App showing where a piece lies and where it goes">
+<img src="docs/puzzle.jpg" width="800" alt="Puzzle with two large gaps in its white sky and white loose pieces around it">
+
+| 1. Scan the loose pieces | 2. Point at the gap | 3. See both places |
+| --- | --- | --- |
+| <img src="docs/scan.jpg" width="250" alt="Scanning: recognised pieces are outlined in green, new ones in yellow"> | <img src="docs/match.jpg" width="250" alt="A strong match: the piece circled among the loose ones and shown in pink in the gap"> | <img src="docs/detail.jpg" width="250" alt="Detail view: where the piece lies and where it goes"> |
 
 Corners of the gap work best: with two known edges there is usually one clear
 match, with a single edge many pieces look alike. Keep a few scanned loose
@@ -16,6 +20,9 @@ pieces in view: the app uses them to work out the camera angle.
 Loose pieces you have already joined in twos, threes or fours are scanned as one
 larger piece and matched to a gap as a whole.
 
+It is meant as a helper for the parts where the picture gives you nothing to go
+on, such as a large white background. The rest of the puzzle stays yours.
+
 > **Vibe-coded with Claude Opus 5.6.** The code, tests and docs were written by
 > AI in Claude Code from a person's prompts, photos and feedback, and tried out
 > on a real puzzle. It has had no line-by-line human code review.
@@ -23,9 +30,9 @@ larger piece and matched to a gap as a whole.
 ## Results
 
 The first three matches, found in ordinary handheld photos of a real puzzle with
-a large white area. All three were tried on the table and fitted. Every match
-tried since then has fitted too, according to the person solving it; nobody has
-kept a formal count.
+a large white area. All three were tried on the table and fitted. Since then the
+person solving it estimates that more than 95 % of the suggested matches fitted.
+That is one person's impression from one puzzle, not a formal count.
 
 <img src="docs/matches.jpg" width="600" alt="Pieces A, B and C among the loose pieces, and the places where they fit">
 
@@ -63,6 +70,14 @@ page saves them as a file on your device, with the photos only if you choose so.
 The camera pauses while the detail view, the map or another app covers it, and
 switches off completely after a few seconds. An unchanged picture is analysed only
 now and then, and after two minutes without movement the camera pauses until you tap.
+
+## Feedback
+
+Does it work with your puzzle, or not at all? Both help. Open an
+[issue](https://github.com/py-bay/puzzle-finder/issues) or write to
+puzzle.defuse954@passmail.net. Useful to know: number of pieces, colour of the
+pieces and the table, and which phone. Issues are public, so check photos before
+you attach them.
 
 ## Files
 
