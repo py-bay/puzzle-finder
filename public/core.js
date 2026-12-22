@@ -96,7 +96,12 @@ function split(first,mask,w,h,n){
     const ok=new Set(k.list.map(o=>o.id)),L=k.lab;let front=[];
     for(let i=0;i<W*H;i++){if(L[i]&&!ok.has(L[i]))L[i]=0;if(L[i])front.push(i)}
     while(front.length){const nf=[];for(const i of front)for(const j of [i-1,i+1,i-W,i+W])if(S[j]&&!L[j]){L[j]=L[i];nf.push(j)}front=nf}
-    const m=new Map(k.list.map(o=>[o.id,{id:next++,a:0,x0:w,x1:0,y0:h,y1:0,split:true}]));
+    // parts that share a long seam are joined pieces, not pieces that merely touch
+    const up=new Map(k.list.map(o=>[o.id,o.id])),root=i=>{while(up.get(i)!=i)i=up.get(i);return i},seam=new Map();
+    for(let i=0;i<W*H-W;i++)if(L[i])for(const j of [i+1,i+W])if(L[j]&&L[j]!=L[i]){const q=Math.min(L[i],L[j])*1e5+Math.max(L[i],L[j]);seam.set(q,(seam.get(q)||0)+1)}
+    for(const [q,v] of seam)if(v>.65*Math.sqrt(typ))up.set(root(q%1e5),root(Math.floor(q/1e5)));
+    for(let i=0;i<W*H;i++)if(L[i])L[i]=root(L[i]);
+    const m=new Map(k.list.filter(o=>root(o.id)==o.id).map(o=>[o.id,{id:next++,a:0,x0:w,x1:0,y0:h,y1:0,split:true}]));
     for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const o=m.get(L[y*W+x]);if(!o)continue;const xx=x+X,yy=y+Y;lab[yy*w+xx]=o.id;o.a++;
       if(xx<o.x0)o.x0=xx;if(xx>o.x1)o.x1=xx;if(yy<o.y0)o.y0=yy;if(yy>o.y1)o.y1=yy}
     for(const o of m.values()){o.edge=o.x0<3||o.y0<3||o.x1>w-4||o.y1>h-4;out.push(o)}
@@ -137,11 +142,17 @@ function shapes(d,cal){
     const spx=near.map((a,s)=>{const n=(near[(s+1)%4]-a+480)%480,L=[];for(let j=0;j<=n;j++)L.push(c2[(a+j)%480]);return resample(L,60,false)});
     return {i,cs:p.cs,px:p.out,spx,cx:p.out.reduce((s,q)=>s+q[0],0)/240,cy:p.out.reduce((s,q)=>s+q[1],0)/240,sides,types:sides.map(s=>sideInfo(s).type)}});
 }
-const cat=(sides,s,k)=>{let o=[];for(let i=0;i<k;i++)o=o.concat(sides[(s+i)%4]);return o};
+const cat=(sides,s,k)=>{let o=[];for(let i=0;i<k;i++)o=o.concat(sides[(s+i)%sides.length]);return o};
 function dist(a,b,win=5){const T=rigid(a,b);let s=0;const n=a.length;for(let i=0;i<n;i++){const q=apply(T,a[i]);let m=9;for(let j=Math.max(0,i-win);j<=Math.min(n-1,i+win);j++){const e=(q[0]-b[j][0])**2+(q[1]-b[j][1])**2;if(e<m)m=e}s+=Math.min(m,.02)}return Math.sqrt(s/n)}
 // is this the same physical piece? returns best distance and rotation
-function same(a,b){let best={d:9,s:0};for(let s=0;s<4;s++){if([0,1,2,3].some(i=>a.types[i]!=b.types[(s+i)%4]))continue;let q=0;for(let i=0;i<4&&q<.09;i++){const A=sig(a),B=sig(b);q=Math.max(q,Math.abs(A[i][0]-B[(s+i)%4][0]),Math.abs(A[i][1]-B[(s+i)%4][1]))}if(q>=.09)continue;
-    const d=dist(cat(a.sides,0,4),cat(b.sides,s,4));if(d<best.d)best={d,s}}return best}
+function same(a,b){let best={d:9,s:0};const N=a.sides.length;if(b.sides.length!=N)return best;if(N>4)return sameGroup(a,b);for(let s=0;s<N;s++){if(a.types.some((t,i)=>t!=b.types[(s+i)%N]))continue;let q=0;for(let i=0;i<N&&q<.09;i++){const A=sig(a),B=sig(b);q=Math.max(q,Math.abs(A[i][0]-B[(s+i)%N][0]),Math.abs(A[i][1]-B[(s+i)%N][1]))}if(q>=.09)continue;
+    const d=dist(cat(a.sides,0,N),cat(b.sides,s,N));if(d<best.d)best={d,s}}return best}
+// joined pieces: line up all tabs, then compare the outlines
+function sameGroup(a,b){prep(a);prep(b);const N=a.sides.length;let best={d:9,s:0};if([...a.feat,...b.feat].some(f=>!f))return best;const pts=(q,s)=>{const o=[];for(let i=0;i<N;i++){const f=q.feat[(i+s)%N];o.push([f.x,f.y],[f.lx,f.ly])}return o},B=b.sides.flat();
+  for(let s=0;s<N;s++){if(a.types.some((t,i)=>t!=b.types[(s+i)%N]))continue;const P=pts(a,0),Q=pts(b,s),T=rigid(P,Q);let e=0;P.forEach((p,i)=>{const q=apply(T,p);e+=(q[0]-Q[i][0])**2+(q[1]-Q[i][1])**2});if(Math.sqrt(e/P.length)>.16)continue;
+    const A=a.sides.flat().filter((_,i)=>i%4==1),near=T=>A.map(p=>{const q=apply(T,p);let m=9,n=B[0];for(const v of B){const z=(v[0]-q[0])**2+(v[1]-q[1])**2;if(z<m){m=z;n=v}}return [n,m]});
+    const T2=rigid(A,near(T).map(x=>x[0])),d=Math.sqrt(near(T2).reduce((t,x)=>t+Math.min(.02,x[1]),0)/A.length);if(d<best.d)best={d,s}}
+  return best}
 // side length and tab height, for quick rejection
 function sig(p){return p.sg||(p.sg=p.sides.map(s=>{const a=s[0],b=s[59],L=hyp(b[0]-a[0],b[1]-a[1]);let m=0;for(const q of s){const h=((q[0]-a[0])*(b[1]-a[1])-(q[1]-a[1])*(b[0]-a[0]))/L;if(Math.abs(h)>Math.abs(m))m=h}return [L,m]}))}
 // ---- gap edge ----
@@ -172,15 +183,15 @@ function gapEdges(d,cal){
     const inb=p=>p[0]<4||p[1]<4||p[0]>w-5||p[1]>h-5;let runs=[];const st=l.findIndex(inb);
     if(st<0)runs=[{p:l,closed:true}];else{let cur=[];for(let i=1;i<=l.length;i++){const p=l[(st+i)%l.length];if(inb(p)){if(cur.length>cal.unit)runs.push({p:cur});cur=[]}else cur.push(p)}if(cur.length>cal.unit)runs.push({p:cur})}
     for(const r of runs){const m=r.p.map(cal.map);let L=0;for(let i=1;i<m.length;i++)L+=hyp(m[i][0]-m[i-1][0],m[i][1]-m[i-1][1]);const n=Math.round(L/step);if(n<60)continue;
-      const c=resample(m,n,!!r.closed),px=resample(r.p,n,!!r.closed);res.push({c,px,closed:!!r.closed,feat:pinches(c,!!r.closed,step)})}}
+      const c=resample(m,n,!!r.closed),px=resample(r.p,n,!!r.closed);res.push({c,px,closed:!!r.closed,feat:(P=>P.concat(tabs(c,step,!!r.closed).map(g=>feature(c,g)).filter(g=>!P.some(h=>h.sign==g.sign&&Math.hypot(h.x-g.x,h.y-g.y)<.15))))(pinches(c,!!r.closed,step))})}}
   return res;
 }
 // raster of the nearest edge point, only around the spots of interest
 const GR=.03,REACH=.13;
-function raster(edges,spots){
+function raster(edges,spots,reach=1.4){ // reach: how far a piece can extend from the spot
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const c of spots){x0=Math.min(x0,c[0]);y0=Math.min(y0,c[1]);x1=Math.max(x1,c[0]);y1=Math.max(y1,c[1])}
-  x0-=1.5;y0-=1.5;x1+=1.5;y1+=1.5;const W=Math.ceil((x1-x0)/GR)+1,H=Math.ceil((y1-y0)/GR)+1,at=new Int32Array(W*H).fill(-1),dd=new Float32Array(W*H).fill(9),P=[],k=Math.ceil(REACH/GR);
-  const ok=p=>{for(const c of spots)if(Math.abs(p[0]-c[0])<1.4&&Math.abs(p[1]-c[1])<1.4)return true;return false};
+  x0-=reach+.1;y0-=reach+.1;x1+=reach+.1;y1+=reach+.1;const W=Math.ceil((x1-x0)/GR)+1,H=Math.ceil((y1-y0)/GR)+1,at=new Int32Array(W*H).fill(-1),dd=new Float32Array(W*H).fill(9),P=[],k=Math.ceil(REACH/GR);
+  const ok=p=>{for(const c of spots)if(Math.abs(p[0]-c[0])<reach&&Math.abs(p[1]-c[1])<reach)return true;return false};
   for(const e of edges){const c=e.c,n=c.length;for(let i=0;i<n;i++){const p=c[i];if(p[0]<x0||p[1]<y0||p[0]>x1||p[1]>y1||!ok(p))continue;
     const a=c[(i+n-1)%n],b=c[(i+1)%n],l=hyp(b[0]-a[0],b[1]-a[1])||1,id=P.length/4;P.push(p[0],p[1],(b[1]-a[1])/l,-(b[0]-a[0])/l);
     const gx=Math.round((p[0]-x0)/GR),gy=Math.round((p[1]-y0)/GR);
@@ -191,23 +202,23 @@ function raster(edges,spots){
 }
 // features of a piece side in its own frame
 function sideFeat(side){const c=resample(side,Math.max(40,Math.round(1.7/.02)),false);let L=0;for(let i=1;i<c.length;i++)L+=hyp(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]);const f=pinches(c,false,L/(c.length-1));return f.sort((a,b)=>a.neck-b.neck)[0]}
-function prep(sh){if(!sh.feat){sh.feat=sh.sides.map(sideFeat);sh.flat=sh.sides.map(s=>Float64Array.from(s.flat()))}return sh}
+function prep(sh){if(!sh.flat){if(!sh.feat)sh.feat=sh.sides.map(sideFeat);sh.flat=sh.sides.map(s=>Float64Array.from(s.flat()))}return sh}
 // lay piece side s into gap feature g; o,k: second gap feature and the piece side that belongs there
 function fit(sh,s,g,near,o,k){
   const pf=sh.feat[s];if(!pf||pf.sign!=-g.sign)return null;
   const P=near.P,find=near.find;let c,n,x0,y0; // x'=c*x-n*y+x0 (rotation and scale together)
   if(o){const q=sh.feat[k],R=rigid([[pf.x,pf.y],[pf.lx,pf.ly],[q.x,q.y],[q.lx,q.ly]],[[g.x,g.y],[g.lx,g.ly],[o.x,o.y],[o.lx,o.ly]]);c=R.C;n=R.S;x0=R.x;y0=R.y}
   else{const t=g.ang-pf.ang;c=Math.cos(t);n=Math.sin(t);x0=g.x-c*pf.x+n*pf.y;y0=g.y-n*pf.x-c*pf.y}
-  let use=o?[s,k]:[s],kerf=0,parts=[];const steps=[4,3,2,1,1,1],limit=[.075,.05,.035,.03,.03,.03];
+  let use=o?[s,k]:[s],kerf=0,parts=[];const steps=[4,3,2,1,1,1],wide=sh.sides.length>4?1.7:1,limit=[.075,.05,.035,.03,.03,.03]; // groups are longer, so a small angle error shows more
   for(let it=0;it<6;it++){const st=steps[it];
-    if(it==2||it==4){use=[s];for(let j=0;j<4;j++)if(j!=s){const f=sh.flat[j];let h=0,m=0;for(let i=5;i<55;i+=3){const x=f[2*i],y=f[2*i+1],X=c*x-n*y+x0,Y=n*x+c*y+y0,id=find(X,Y);m++;if(id>=0&&(P[4*id]-X)**2+(P[4*id+1]-Y)**2<(it==2?.0064:.0036))h++}if(h/m>.85)use.push(j)}
+    if(it==2||it==4){use=[s];for(let j=0;j<sh.sides.length;j++)if(j!=s){const f=sh.flat[j];let h=0,m=0;for(let i=5;i<55;i+=3){const x=f[2*i],y=f[2*i+1],X=c*x-n*y+x0,Y=n*x+c*y+y0,id=find(X,Y);m++;if(id>=0&&(P[4*id]-X)**2+(P[4*id+1]-Y)**2<(it==2?.0064:.0036)*wide*wide)h++}if(h/m>.85)use.push(j)}
       if(o&&use.length<2)return null}
     let e2=0,cnt=0,m=0,ax=0,ay=0,bx=0,by=0,ox=0;const A=[],off=[];parts=[];
     for(const j of use){const f=sh.flat[j];let se=0,sn=0;for(let i=4;i<56;i+=st){const x=f[2*i],y=f[2*i+1],X=c*x-n*y+x0,Y=n*x+c*y+y0,id=find(X,Y);sn++;
         if(id<0){se+=.01;continue}const nx=P[4*id+2],ny=P[4*id+3],dx=X-P[4*id],dy=Y-P[4*id+1];const nn=dx*nx+dy*ny,e=(nn-kerf)**2+Math.max(0,Math.abs(dx*ny-dy*nx)-.011)**2;if(e>.01){se+=.01;continue}
         se+=e;off.push(nn);const u=X-(nn-kerf)*nx,v=Y-(nn-kerf)*ny;A.push(x,y,u,v);ax+=x;ay+=y;bx+=u;by+=v;m++}
       e2+=se;cnt+=sn;parts.push(Math.sqrt(se/sn))}
-    const r=Math.sqrt(e2/cnt);if(m<cnt*.6||r>limit[it])return null;
+    const r=Math.sqrt(e2/cnt);if(m<cnt*.6||r>limit[it]*wide)return null;
     if(it==5)return {r,use,parts,kerf,ap:p=>[c*p[0]-n*p[1]+x0,n*p[0]+c*p[1]+y0]};
     if(it)kerf=Math.max(-.03,Math.min(.03,med(off)));
     ax/=m;ay/=m;bx/=m;by/=m;let sc=0,ss=0,q=0;for(let i=0;i<A.length;i+=4){const x=A[i]-ax,y=A[i+1]-ay,u=A[i+2]-bx,v=A[i+3]-by;sc+=x*u+y*v;ss+=x*v-y*u;q+=x*x+y*y}
@@ -240,7 +251,56 @@ function clean(d){const {w,h,lab}=d,rough=p=>{let L=0;const c=p.raw;for(let i=1;
   const m=d.pieces.length?med(d.pieces.map(rough)):0;
   d.pieces=d.pieces.filter(p=>{if(rough(p)>m*1.12)return false;let t=0;const n=p.out.length;for(let i=0;i<n;i++){const a=p.out[(i+n-2)%n],b=p.out[(i+2)%n],l=hyp(b[0]-a[0],b[1]-a[1])||1,x=Math.round(p.out[i][0]+(b[1]-a[1])/l*4),y=Math.round(p.out[i][1]-(b[0]-a[0])/l*4);if(x>=0&&y>=0&&x<w&&y<h){const v=lab[y*w+x];if(v&&v!=p.c.id)t++}}return t/n<.13});
   return d}
-function analyse(img,lib){const d=clean(detect(img));let cal=calibrate(d.pieces,d.w,d.h),sh=shapes(d,cal);const k=lib&&lib.length?recalibrate(d,cal,sh,lib):null;if(k){cal=k;sh=shapes(d,cal)}return {d,cal,shapes:sh,known:k?k.known:0}}
+function analyse(img,lib){const d=clean(detect(img));let cal=calibrate(d.pieces,d.w,d.h),sh=shapes(d,cal);const k=lib&&lib.length?recalibrate(d,cal,sh,lib):null;if(k){cal=k;sh=shapes(d,cal)}const g=joined(d,cal),gone=new Set(g.map(x=>x.c));sh=sh.filter(s=>!gone.has(d.pieces[s.i].c));g.forEach(x=>delete x.c);
+  return {d,cal,shapes:sh.concat(g),singles:sh.length,known:k?k.known:0}}
+const CLOSE=.045,WAIST=.4;
+// outline with thin dark seams filled in
+function closedOutline(d,c){
+  const {w,h,lab,f:{B}}=d,R=Math.max(2,Math.round(Math.sqrt(c.a/2)*CLOSE)),dirs=[[1,0],[0,1],[1,1],[1,-1]];
+  const val=(x,y)=>x<0||y<0||x>=w||y>=h?0:lab[y*w+x]&&lab[y*w+x]!=c.id?0:B[y*w+x];
+  const f=(x,y)=>{const i=y*w+x;if(lab[i]&&lab[i]!=c.id)return -1;let v=B[i];if(v<c.T+15)for(const [a,b] of dirs){let p=0,q=0;for(let k=1;k<=R;k++){p=Math.max(p,val(x+a*k,y+b*k));q=Math.max(q,val(x-a*k,y-b*k))}v=Math.max(v,Math.min(p,q))}return v-c.T};
+  return contours(f,Math.max(0,c.x0-8),Math.max(0,c.y0-8),Math.min(w-1,c.x1+8),Math.min(h-1,c.y1+8)).sort((a,b)=>area(b)-area(a))[0];
+}
+// position and direction of a tab or socket
+function feature(o,g){const N=o.length,a=o[g.i],b=o[(g.i+g.k)%N],x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;let lx=0,ly=0;for(let q=0;q<=g.k;q++){lx+=o[(g.i+q)%N][0];ly+=o[(g.i+q)%N][1]}lx/=g.k+1;ly/=g.k+1;return {...g,x,y,lx,ly,ang:Math.atan2(ly-y,lx-x)}}
+// Tabs and sockets of a whole outline. Sockets first: the strip between a socket and a
+// corner also has a narrow end, but it overlaps the socket and is not a tab.
+function tabs(o,step,closed=true){
+  const N=o.length,lo=Math.round(.38/step),hi=Math.round(1.05/step),r=Math.round(.12/step),ar=[0],res=[];
+  for(let i=0;i<2*N;i++){const p=o[i%N],q=o[(i+1)%N];ar.push(ar[i]+(p[0]*q[1]-q[0]*p[1])/2)}
+  // a tab is wider than its neck on both sides, a corner strip only on one
+  const bulge=(i,k,p,q,e)=>{const x=(q[0]-p[0])/e,y=(q[1]-p[1])/e;let a=0,b=0;for(let t=2;t<k;t+=2){const v=o[(i+t)%N],z=(v[0]-p[0])*x+(v[1]-p[1])*y;if(z<a)a=z;if(z-e>b)b=z-e}return a<-.012&&b>.012&&-a+b>.05};
+  for(const sign of [-1,1]){const best=[],hits=[];const free=(i,k)=>!res.some(g=>((g.i-i+N)%N)<k||((i-g.i+N)%N)<g.k);
+    for(let i=0;i<N;i++){let m=.36,b=0;for(let k=lo;k<=hi&&(closed||i+k<N);k++){const p=o[i],q=o[(i+k)%N],e=hyp(q[0]-p[0],q[1]-p[1]);if(e>=m||e<.08)continue;
+        const a=(ar[i+k]-ar[i]+(q[0]*p[1]-p[0]*q[1])/2)*sign;if(a<.035||a>.2||(sign>0&&!free(i,k))||!bulge(i,k,p,q,e))continue;m=e;b=k}best.push([m,b])}
+    for(let i=0;i<N;i++){const [m,k]=best[i];if(!k)continue;let ok=1;for(let q=-r;q<=r&&ok;q++){if(!closed&&(i+q<0||i+q>=N))continue;const z=best[(i+q+N)%N];if(z[1]&&(z[0]<m||(z[0]==m&&q<0)))ok=0}if(ok)hits.push({i,k,sign,neck:m})}
+    hits.sort((a,b)=>a.neck-b.neck);for(const g of hits)if(free(g.i,g.k))res.push(g)}
+  return res.sort((a,b)=>a.i-b.i);
+}
+// Two to four pieces already put together: one outline with more than four edges
+function joined(d,cal){
+  const out=[];if(d.pieces.length<3||!cal.unit)return out;const one=med(d.pieces.map(p=>p.area)),n=d.w*d.h,step=.02;
+  for(const c of d.blobs){if(c.edge||c.a<1.55*one||c.a>4.6*one)continue;
+    const l=closedOutline(d,c);if(!l)continue;const A=area(l);if(A<1.55*one||A<c.a*.85)continue;
+    const m=l.map(cal.map);let L=0;for(let i=0;i<m.length;i++){const q=m[(i+1)%m.length];L+=hyp(q[0]-m[i][0],q[1]-m[i][1])}
+    const N=Math.round(L/step),o=resample(m,N),px=resample(l,240);
+    // printed puzzle or other pieces right next to it: not a loose group
+    let t=0;for(let i=0;i<240;i++){const a=px[(i+238)%240],b=px[(i+2)%240],z=hyp(b[0]-a[0],b[1]-a[1])||1,x=Math.round(px[i][0]+(b[1]-a[1])/z*4),y=Math.round(px[i][1]-(b[0]-a[0])/z*4);if(x>=0&&y>=0&&x<d.w&&y<d.h){const v=d.lab[y*d.w+x];if(v&&v!=c.id)t++}}if(t/240>.13)continue;
+    // a narrow waist between two big halves: only touching
+    const f=tabs(o,step),inS=new Uint8Array(N);for(const g of f)if(g.sign<0)for(let q=-3;q<=g.k+3;q++)inS[(g.i+q+N)%N]=1;
+    // ignore the body between two sockets, which is naturally narrow
+    let waist=9;const ar=[0];for(let i=0;i<N;i++){const p=o[i],q=o[(i+1)%N];ar.push(ar[i]+(p[0]*q[1]-q[0]*p[1])/2)}
+    for(let i=0;i<N; i+=2)for(let j=i+20;j<N;j+=2){const e=(o[i][0]-o[j][0])**2+(o[i][1]-o[j][1])**2;if(e>=waist||(inS[i]&&inS[j]))continue;const v=ar[j]-ar[i]+(o[j][0]*o[i][1]-o[i][0]*o[j][1])/2;if(v>.5&&ar[N]-v>.5)waist=e}
+    waist=Math.sqrt(waist);if(waist<WAIST)continue;
+    const turn=(q,e)=>{const u=o[(q-e+N)%N],v=o[q%N],w=o[(q+e)%N],x=[v[0]-u[0],v[1]-u[1]],y=[w[0]-v[0],w[1]-v[1]];return Math.atan2(x[0]*y[1]-x[1]*y[0],x[0]*y[0]+x[1]*y[1])};
+// 2 pieces have 6 edges, 3 have 8, 4 have 10 (8 as a square)
+    let k=f.length/2-1;if(f.length==8&&A/one>3.4)k=4;if(k!=2&&k!=3&&k!=4||Math.abs(A/one-k)>.75)continue;
+    // cut the outline into edges: at a corner, or half way where two pieces meet in a line
+    const cut=f.map((g,i)=>{const h=f[(i+1)%f.length],a=g.i+g.k,len=((h.i-a)%N+N)%N,e=6;let b=a+(len>>1),m=.5;for(let q=a+e;q<=a+len-e;q++){const t=Math.abs(turn(q,4));if(t>m){m=t;b=q}}return b%N});
+    const sides=f.map((_,i)=>{const a=cut[(i+f.length-1)%f.length],len=((cut[i]-a)%N+N)%N,P=[];for(let q=0;q<=len;q++)P.push(o[(a+q)%N]);return resample(P,60,false)});
+    out.push({n:k,c,cs:.3,px,cx:px.reduce((s,q)=>s+q[0],0)/240,cy:px.reduce((s,q)=>s+q[1],0)/240,sides,types:f.map(g=>g.sign),feat:f.map(g=>feature(o,g))})}
+  return out;
+}
 // Pieces scanned before are a ruler: find the camera angle at which they keep their known shape
 function recalibrate(d,cal,sh,lib){
   const f=.751*Math.max(d.w,d.h),make=(a,b,u)=>{const R=rectifier(a,b,d.w,d.h,f);return p=>{const q=R(p);return [q[0]/u,q[1]/u]}};
@@ -273,18 +333,19 @@ function suggest(d,cal,lib,opt={}){
     if(near&&near.d<.6){slots.length=0;slots.push(near.s)}else{const o=F.map(o=>({o,d:hyp(o.c[0]-t[0],o.c[1]-t[1])})).sort((a,b)=>a.d-b.d)[0];slots.length=0;if(o&&o.d<1.2)slots.push({f:[o.o.g],c:o.o.c})}}
   if(opt.around){const t=cal.map(opt.around),D=s=>hyp(s.c[0]-t[0],s.c[1]-t[1]);slots.sort((a,b)=>D(a)-D(b));slots.length=Math.min(slots.length,opt.max||5)}
   if(!slots.length){const e=[];e.lines=E.filter(e=>e.c.length*.02>6).map(e=>e.c.filter((_,i)=>i%5==0));return e}
-  const nearF=raster(E,slots.map(s=>s.c)),out=[];
+  const nearF=raster(E,slots.map(s=>s.c),.4+Math.max(1,...lib.map(p=>p.n||1))),out=[];
   // cheap check: would the piece's second tab land on the second known edge?
   const plausible=(sh,k,g,o)=>{const a=sh.feat[k];if(!a||a.sign!=-g.sign)return -1;const t=g.ang-a.ang,C=Math.cos(t),S=Math.sin(t);
-    for(let j=0;j<4;j++){const b=sh.feat[j];if(j==k||!b||b.sign!=-o.sign)continue;const x=b.x-a.x,y=b.y-a.y;if(hyp(g.x+C*x-S*y-o.x,g.y+S*x+C*y-o.y)<.3)return j}return -1};
+    for(let j=0;j<sh.sides.length;j++){const b=sh.feat[j];if(j==k||!b||b.sign!=-o.sign)continue;const x=b.x-a.x,y=b.y-a.y;if(hyp(g.x+C*x-S*y-o.x,g.y+S*x+C*y-o.y)<.3)return j}return -1};
   for(const s of slots){const two=s.f.length>1,cs=[];
-    for(const sh of lib){prep(sh);let b=null;for(let k=0;k<4;k++){const g=s.f[0],j=two?plausible(sh,k,g,s.f[1]):0;if(j<0)continue;const m=two?fit(sh,k,g,nearF,s.f[1],j):fit(sh,k,g,nearF);if(!m||(two&&m.use.length<2))continue;
-        let hit=0,n=0;for(let o=0;o<4;o++)if(!m.use.includes(o))for(let i=6;i<54;i+=4){const q=m.ap(sh.sides[o][i]);n++;if(inside(q[0],q[1]))hit++}
+    for(const sh of lib){prep(sh);let b=null;for(let k=0;k<sh.sides.length;k++){const g=s.f[0],j=two?plausible(sh,k,g,s.f[1]):0;if(j<0)continue;const m=two?fit(sh,k,g,nearF,s.f[1],j):fit(sh,k,g,nearF);if(!m||(two&&m.use.length<2))continue;
+        let hit=0,n=0;for(let o=0;o<sh.sides.length;o++)if(!m.use.includes(o))for(let i=6;i<54;i+=4){const q=m.ap(sh.sides[o][i]);n++;if(inside(q[0],q[1]))hit++}
         if(n&&hit/n>.12)continue;m.score=Math.max(...m.parts)*.5+m.r*.5;if(!b||m.score<b.score)b=m}
-      if(b&&b.score<(two?.022:.012))cs.push({sh,b,score:b.score})}
-    if(!cs.length)continue;cs.sort((a,b)=>a.score-b.score);cs.length=Math.min(cs.length,10);
-    if(two)for(const c of cs){c.b=polish(c.sh,c.b,nearF,opt.strain);c.score=Math.max(...c.b.parts)*.5+c.b.r*.5}
+      if(b&&b.score<(two?.022*(sh.sides.length>4?1.8:1):.012))cs.push({sh,b,score:b.score})}
+    if(!cs.length)continue;cs.sort((a,b)=>a.score-b.score);{const g=cs.filter(c=>c.sh.sides.length>4).slice(0,6);cs.length=Math.min(cs.length,10);for(const c of g)if(!cs.includes(c))cs.push(c)}
+    if(two)for(const c of cs){c.b=polish(c.sh,c.b,nearF,c.sh.sides.length>4?.04:.02);c.score=Math.max(...c.b.parts)*.5+c.b.r*.5}
     cs.sort((a,b)=>a.score-b.score);
+    {const k=cs.filter(c=>c.score<.022);if(!k.length)continue;cs.length=0;cs.push(...k)}
     const margin=cs[1]?cs[1].score/cs[0].score:2;
     out.push({px:un(s.c),two,cands:cs.slice(0,6).map(c=>({id:c.sh.id,score:c.score,sides:c.b.use.length,outline:c.sh.sides.flat().map(p=>un(c.b.ap(p)))})),margin,strong:two&&cs[0].score<.0092&&margin>1.18})}
   // outline of the puzzle, for the map
@@ -317,14 +378,14 @@ function detect(img,opt={}){
   for(let i=0;i<n;i++)mask[i]=B[i]>(opt.minB||75)&&B[i]>R[i]*(opt.ratio||.66)?1:0;
   const first=components(mask,w,h,n*.0003),lab=first.lab;
   const list=split(first,mask,w,h,n);
-  const cl=[],regions=[];
+  const cl=[],regions=[],one=list.filter(c=>!c.edge&&c.a>n*.0008&&c.a<n*.02).map(c=>c.a),big=one.length>4?Math.max(n*.02,med(one)*6):n*.02;
   for(const c of list){
-    if(c.a>n*.02){regions.push(c);}
+    const reg=c.a>big||(c.edge&&c.a>n*.02);if(reg)regions.push(c);
     const s=[],bg=[];const pad=6,X0=Math.max(0,c.x0-pad),Y0=Math.max(0,c.y0-pad),X1=Math.min(w-1,c.x1+pad),Y1=Math.min(h-1,c.y1+pad);
     const step=c.a>20000?5:2;
     for(let y=Y0;y<=Y1;y+=step)for(let x=X0;x<=X1;x+=step){const i=y*w+x;if(lab[i]==c.id)s.push(B[i]);else if(!mask[i])bg.push(B[i])}
     c.I=medByte(s);c.K=bg.length?medByte(bg):40;c.T=c.K+(c.I-c.K)*.5;
-    if(c.edge||c.a>n*.02)continue;
+    if(c.edge||reg)continue;
     cl.push(c);
   }
   const grab=(c,T)=>{const g=contours((x,y)=>{const i=y*w+x;return (lab[i]&&lab[i]!=c.id)?-1:B[i]-T},Math.max(0,c.x0-8),Math.max(0,c.y0-8),Math.min(w-1,c.x1+8),Math.min(h-1,c.y1+8));return g};
@@ -332,11 +393,13 @@ function detect(img,opt={}){
   const tryLoop=(l,c)=>{const o=resample(l,240),q=corners(o);if(!q||q.s>1.2)return null;
     return {raw:l,out:o,q:q.q,cs:q.s,area:area(l),c}};
   for(const c of cl){const ls=grab(c,c.T).filter(l=>area(l)>n*.0003);let got=0;
-    for(const l of ls){const p=tryLoop(l,c);if(p){pieces.push(p);got=1}}
-    if(!got)blobs.push(c)}
+    const found=ls.map(l=>tryLoop(l,c)).filter(Boolean);
+    // one patch with several outlines may be joined pieces cut apart by the dark seam: joined() decides
+    const top=Math.max(...ls.map(area));for(const p of found){pieces.push(p);got=1}
+    if(!got||ls.filter(l=>area(l)>top*.5).length>1)blobs.push(c)}
   // drop size outliers (joined pairs, etc.)
   if(pieces.length>2){const m=med(pieces.map(p=>p.area));for(let i=pieces.length;i--;)if(pieces[i].area>1.6*m||pieces[i].area<.55*m){blobs.push(pieces[i].c);pieces.splice(i,1)}}
-  return {f,mask,lab,pieces,blobs,regions,w,h};
+  return {f,mask,lab,pieces,blobs,regions,w,h,grab};
 }
-root.PZ={blueRed,blur,components,contours,area,resample,corners,sideInfo,detect,med,calibrate,rectifier,rigid,apply,shapes,cat,dist,same,gapEdges,fit,prep,pinches,analyse,suggest,guessScale,place,agree,recalibrate};
+root.PZ={blueRed,blur,components,contours,area,resample,corners,sideInfo,detect,med,calibrate,rectifier,rigid,apply,shapes,cat,dist,same,gapEdges,fit,prep,pinches,analyse,suggest,guessScale,place,agree,recalibrate,joined};
 })(typeof module!=='undefined'?module.exports:self);

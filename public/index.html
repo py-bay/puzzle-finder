@@ -147,7 +147,7 @@ function draw(){const r=over.width/(over.clientWidth||1);ox.setTransform(1,0,0,1
   if(!last)return;if(live&&Date.now()-last.t>1800)return;if(!live&&frame&&last.id!=frame.id)return;
   const q=view(last.w,last.h);ox.setTransform(r*q.k,0,0,r*q.k,r*q.x,r*q.y);ox.lineJoin='round';const want=sug&&sug.cands[ci].id;
   for(const p of last.pieces){const hit=want&&p.id==want;path(ox,p.px);ox.lineWidth=(hit?6:2.5)/q.k;ox.strokeStyle=hit?'#ff2d6f':p.ok?'#19d98b':'#ffd23f';if(hit){ox.fillStyle='#ff2d6fa0';ox.fill()}ox.stroke();
-    if(hit){ox.beginPath();ox.arc(p.x,p.y,last.unit*1.3,0,7);ox.stroke()}}
+    if(hit){ox.beginPath();ox.arc(p.x,p.y,last.unit*1.3*big(sug.cands[ci]),0,7);ox.stroke()}}
   if(sug&&sug.fid==last.id){path(ox,sug.cands[ci].outline);ox.fillStyle='#ff2d6f80';ox.fill();ox.strokeStyle='#ff2d6f';ox.lineWidth=3/q.k;ox.stroke()}
 }
 setInterval(()=>live&&draw(),400);
@@ -173,12 +173,13 @@ W.onmessage=e=>{const m=e.data;if('count' in m)count(m.count);
   draw();next();
 };
 function show(s,m){sug={...s,fid:m.id,still:frame.still,unit:m.unit};ci=0;$('card').hidden=false;$('aim').hidden=true;$('snapb').hidden=true;$('mode').hidden=true;card()}
+const big=c=>c.n>1?1+c.n*.25:1; // joined pieces need more room
 function card(){const c=sug.cands[ci];$('title').textContent=$('dt').textContent=ci==0&&sug.strong?'Strong match':ci==0&&sug.likely?'Likely match':sug.two?'Worth a try':'Only a guess, one edge';
   $('no').textContent=$('dno').textContent=ci<sug.cands.length-1?'Try next piece':'None fit';if(!$('detail').hidden)panes();
   const a=$('c1').getContext('2d');let x=0,y=0;c.outline.forEach(p=>{x+=p[0];y+=p[1]});x/=c.outline.length;y/=c.outline.length;
-  const R=sug.unit*1.35,k=420/(2*R);a.setTransform(1,0,0,1,0,0);a.fillStyle='#c07a2c';a.fillRect(0,0,420,420);a.setTransform(k,0,0,k,-(x-R)*k,-(y-R)*k);a.drawImage(sug.still,0,0);path(a,c.outline);a.fillStyle='#ff2d6f99';a.fill();a.strokeStyle='#ff2d6f';a.lineWidth=4/k;a.stroke();
+  const R=sug.unit*1.35*big(c),k=420/(2*R);a.setTransform(1,0,0,1,0,0);a.fillStyle='#c07a2c';a.fillRect(0,0,420,420);a.setTransform(k,0,0,k,-(x-R)*k,-(y-R)*k);a.drawImage(sug.still,0,0);path(a,c.outline);a.fillStyle='#ff2d6f99';a.fill();a.strokeStyle='#ff2d6f';a.lineWidth=4/k;a.stroke();
   const b=$('c2').getContext('2d'),me=ci,mine=sug;b.setTransform(1,0,0,1,0,0);b.fillStyle='#c07a2c';b.fillRect(0,0,420,420);const u=snaps.get(c.at.snap);
-  if(u){const im=new Image;im.onload=()=>{if(sug!==mine||ci!==me)return;const X=c.at.x*im.width,Y=c.at.y*im.height,h=Math.min(im.width,im.height)*.3,z=420/(2*h),l=Math.max(0,Math.min(im.width-2*h,X-h)),t=Math.max(0,Math.min(im.height-2*h,Y-h));b.setTransform(z,0,0,z,-l*z,-t*z);b.drawImage(im,0,0);b.strokeStyle='#ff2d6f';b.lineWidth=7/z;b.beginPath();b.arc(X,Y,Math.max(20,im.width*mine.unit/mine.still.width*.95),0,7);b.stroke()};im.src=u}
+  if(u){const im=new Image;im.onload=()=>{if(sug!==mine||ci!==me)return;const X=c.at.x*im.width,Y=c.at.y*im.height,h=Math.min(im.width,im.height)*.3,z=420/(2*h),l=Math.max(0,Math.min(im.width-2*h,X-h)),t=Math.max(0,Math.min(im.height-2*h,Y-h));b.setTransform(z,0,0,z,-l*z,-t*z);b.drawImage(im,0,0);b.strokeStyle='#ff2d6f';b.lineWidth=7/z;b.beginPath();b.arc(X,Y,Math.max(20,im.width*mine.unit/mine.still.width*.95*big(c)),0,7);b.stroke()};im.src=u}
   if(live)say('Now move over the loose pieces, it lights up pink',5000);else say('',10);draw()}
 function close(){sug=null;$('detail').hidden=true;$('card').hidden=true;$('mode').hidden=false;$('snapb').hidden=live;noteT=0;setMode(mode)}
 let undo=null;
@@ -198,8 +199,8 @@ $('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(!fs.len
 const NAMES=['close-up','nearby','whole photo'],lev=[1,0]; // [where it lies, where it goes]
 function panes(){const c=sug.cands[ci],mine=sug,me=ci,u=snaps.get(c.at.snap);
   let x=0,y=0;for(const p of c.outline){x+=p[0]/c.outline.length;y+=p[1]/c.outline.length}
-  pane('p1','s1',lev[1],sug.still,[x,y],sug.unit,c.outline);
-  if(!u)return pane('p2','s2',lev[0],null);const im=new Image;im.onload=()=>{if(sug===mine&&ci===me)pane('p2','s2',lev[0],im,[c.at.x*im.width,c.at.y*im.height],mine.unit*im.width/mine.still.width)};im.src=u}
+  pane('p1','s1',lev[1],sug.still,[x,y],sug.unit*big(c),c.outline);
+  if(!u)return pane('p2','s2',lev[0],null);const im=new Image;im.onload=()=>{if(sug===mine&&ci===me)pane('p2','s2',lev[0],im,[c.at.x*im.width,c.at.y*im.height],mine.unit*big(c)*im.width/mine.still.width)};im.src=u}
 function pane(id,btn,l,im,f,unit,shape){const c=$(id),x=c.getContext('2d'),r=Math.min(3,devicePixelRatio||1),w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;
   $(btn).setAttribute('aria-label','Change scale, now '+NAMES[l]);$(btn).querySelectorAll('b').forEach((b,i)=>b.className=i==l?'on':'');
   if(!im)return;const fit=Math.min(w/im.width,h/im.height);let k=fit,X=im.width/2,Y=im.height/2;
