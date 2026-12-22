@@ -29,15 +29,15 @@ function components(mask,w,h,min){
 function contours(f,x0,y0,x1,y1){
   const W=x1-x0+1,H=y1-y0+1,v=new Float32Array(W*H);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++)v[y*W+x]=(x==0||y==0||x==W-1||y==H-1)?-1:f(x+x0,y+y0);
-  const nx=new Map(); const K=(x,y,d)=>(y*W+x)*2+d;
+  const nx=new Int32Array(W*H*2).fill(-1),order=[]; const K=(x,y,d)=>(y*W+x)*2+d;
   const P=k=>{const d=k&1,i=k>>1,x=i%W,y=(i/W)|0,a=v[i],b=v[d?i+W:i+1],t=a/(a-b);return d?[x+x0,y+y0+t]:[x+x0+t,y+y0]};
   for(let y=0;y<H-1;y++)for(let x=0;x<W-1;x++){const i=y*W+x;
     const c=(v[i]>0?1:0)|(v[i+1]>0?2:0)|(v[i+W+1]>0?4:0)|(v[i+W]>0?8:0);if(c==0||c==15)continue;
     const T=K(x,y,0),Rr=K(x+1,y,1),Bo=K(x,y+1,0),L=K(x,y,1);
-    const S={1:[L,T],2:[T,Rr],3:[L,Rr],4:[Rr,Bo],5:[L,T,Rr,Bo],6:[T,Bo],7:[L,Bo],8:[Bo,L],9:[Bo,T],10:[T,Rr,Bo,L],11:[Bo,Rr],12:[Rr,L],13:[Rr,T],14:[T,L]}[c];
-    for(let q=0;q<S.length;q+=2)nx.set(S[q],S[q+1]);}
+    let S;switch(c){case 1:S=[L,T];break;case 2:S=[T,Rr];break;case 3:S=[L,Rr];break;case 4:S=[Rr,Bo];break;case 5:S=[L,T,Rr,Bo];break;case 6:S=[T,Bo];break;case 7:S=[L,Bo];break;case 8:S=[Bo,L];break;case 9:S=[Bo,T];break;case 10:S=[T,Rr,Bo,L];break;case 11:S=[Bo,Rr];break;case 12:S=[Rr,L];break;case 13:S=[Rr,T];break;default:S=[T,L]}
+    for(let q=0;q<S.length;q+=2){nx[S[q]]=S[q+1];order.push(S[q])}}
   const loops=[];
-  while(nx.size){const s=nx.keys().next().value;let k=s;const L=[];while(nx.has(k)){L.push(P(k));const n=nx.get(k);nx.delete(k);k=n}if(L.length>30)loops.push(L.reverse())}
+  for(const s of order){if(nx[s]<0)continue;let k=s;const L=[];while(nx[k]>=0){L.push(P(k));const n=nx[k];nx[k]=-1;k=n}if(L.length>30)loops.push(L.reverse())}
   return loops; // inside on the right-hand side; clockwise on screen => positive area
 }
 const area=p=>{let s=0;for(let i=0,j=p.length-1;i<p.length;j=i++)s+=p[j][0]*p[i][1]-p[i][0]*p[j][1];return s/2};
@@ -47,7 +47,9 @@ function resample(p,n,closed=true){
   for(let i=0;i<n;i++){const s=T*i/(closed?n:n-1);while(k<c.length-2&&c[k+1]<s)k++;const t=(s-c[k])/((c[k+1]-c[k])||1),a=p[k],b=p[(k+1)%m];o.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])])}
   return o;
 }
-const med=a=>{a=Array.from(a).sort((x,y)=>x-y);return a[a.length>>1]};
+const med=a=>{a=Float64Array.from(a).sort();return a[a.length>>1]};
+// median of 0..255 values without sorting
+const bin=new Uint32Array(256);function medByte(a){if(!a.length)return;bin.fill(0);for(let i=0;i<a.length;i++)bin[a[i]|0]++;let h=a.length>>1,k=0;while((h-=bin[k])>=0)k++;return k+.5}
 // four outer corners of a piece outline (n=240 samples)
 function corners(c){
   const n=c.length,k=Math.round(n*.03),cand=[];
@@ -130,19 +132,23 @@ function rigid(a,b){const n=a.length;let ax=0,ay=0,bx=0,by=0;for(let i=0;i<n;i++
 const apply=(T,p)=>[T.C*p[0]-T.S*p[1]+T.x,T.S*p[0]+T.C*p[1]+T.y];
 // Turn a detection into camera-independent shapes
 function shapes(d,cal){
-  return d.pieces.map((p,i)=>{const o=resample(p.raw,480).map(cal.map),c2=resample(p.raw,480),near=p.q.map(k=>{let b=0,m=1e9;c2.forEach((v,j)=>{const e=hyp(v[0]-p.out[k][0],v[1]-p.out[k][1]);if(e<m){m=e;b=j}});return b});
+  return d.pieces.map((p,i)=>{const c2=resample(p.raw,480),o=c2.map(cal.map),near=p.q.map(k=>{let b=0,m=1e9;c2.forEach((v,j)=>{const e=hyp(v[0]-p.out[k][0],v[1]-p.out[k][1]);if(e<m){m=e;b=j}});return b});
     const sides=near.map((a,s)=>{const n=(near[(s+1)%4]-a+480)%480,L=[];for(let j=0;j<=n;j++)L.push(o[(a+j)%480]);return resample(L,60,false)});
-    return {i,cs:p.cs,px:p.out,cx:p.out.reduce((s,q)=>s+q[0],0)/240,cy:p.out.reduce((s,q)=>s+q[1],0)/240,sides,types:sides.map(s=>sideInfo(s).type)}});
+    const spx=near.map((a,s)=>{const n=(near[(s+1)%4]-a+480)%480,L=[];for(let j=0;j<=n;j++)L.push(c2[(a+j)%480]);return resample(L,60,false)});
+    return {i,cs:p.cs,px:p.out,spx,cx:p.out.reduce((s,q)=>s+q[0],0)/240,cy:p.out.reduce((s,q)=>s+q[1],0)/240,sides,types:sides.map(s=>sideInfo(s).type)}});
 }
 const cat=(sides,s,k)=>{let o=[];for(let i=0;i<k;i++)o=o.concat(sides[(s+i)%4]);return o};
 function dist(a,b,win=5){const T=rigid(a,b);let s=0;const n=a.length;for(let i=0;i<n;i++){const q=apply(T,a[i]);let m=9;for(let j=Math.max(0,i-win);j<=Math.min(n-1,i+win);j++){const e=(q[0]-b[j][0])**2+(q[1]-b[j][1])**2;if(e<m)m=e}s+=Math.min(m,.02)}return Math.sqrt(s/n)}
 // is this the same physical piece? returns best distance and rotation
-function same(a,b){let best={d:9,s:0};for(let s=0;s<4;s++){if([0,1,2,3].some(i=>a.types[i]!=b.types[(s+i)%4]))continue;const d=dist(cat(a.sides,0,4),cat(b.sides,s,4));if(d<best.d)best={d,s}}return best}
+function same(a,b){let best={d:9,s:0};for(let s=0;s<4;s++){if([0,1,2,3].some(i=>a.types[i]!=b.types[(s+i)%4]))continue;let q=0;for(let i=0;i<4&&q<.09;i++){const A=sig(a),B=sig(b);q=Math.max(q,Math.abs(A[i][0]-B[(s+i)%4][0]),Math.abs(A[i][1]-B[(s+i)%4][1]))}if(q>=.09)continue;
+    const d=dist(cat(a.sides,0,4),cat(b.sides,s,4));if(d<best.d)best={d,s}}return best}
+// side length and tab height, for quick rejection
+function sig(p){return p.sg||(p.sg=p.sides.map(s=>{const a=s[0],b=s[59],L=hyp(b[0]-a[0],b[1]-a[1]);let m=0;for(const q of s){const h=((q[0]-a[0])*(b[1]-a[1])-(q[1]-a[1])*(b[0]-a[0]))/L;if(Math.abs(h)>Math.abs(m))m=h}return [L,m]}))}
 // ---- gap edge ----
 // local white/dark threshold so shadows don't move the edge
 function localT(d){const {w,h,mask}=d,B=d.f.B,g=48,gw=Math.ceil(w/g),gh=Math.ceil(h/g),a=new Float32Array(gw*gh),b=new Float32Array(gw*gh);
   for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const u=[],v=[];for(let y=Math.max(0,j*g-g/2);y<Math.min(h,(j+1)*g+g/2);y+=3)for(let x=Math.max(0,i*g-g/2);x<Math.min(w,(i+1)*g+g/2);x+=3){const k=y*w+x;(mask[k]?u:v).push(B[k])}
-    a[j*gw+i]=u.length>20?med(u):-1;b[j*gw+i]=v.length>20?med(v):-1}
+    a[j*gw+i]=u.length>20?medByte(u):-1;b[j*gw+i]=v.length>20?medByte(v):-1}
   const T=new Float32Array(gw*gh);for(let i=0;i<gw*gh;i++)T[i]=a[i]<0?90:b[i]<0?a[i]*.6:(a[i]+b[i])/2;
   return (x,y)=>{const u=Math.min(gw-1.001,Math.max(0,x/g-.5)),v=Math.min(gh-1.001,Math.max(0,y/g-.5)),i=u|0,j=v|0,p=u-i,q=v-j,k=j*gw+i;return (T[k]*(1-p)+T[k+1]*p)*(1-q)+(T[k+gw]*(1-p)+T[k+gw+1]*p)*q}}
 // tabs (+1) and sockets (-1) on a dense outline: places where the outline pinches
@@ -169,60 +175,85 @@ function gapEdges(d,cal){
       const c=resample(m,n,!!r.closed),px=resample(r.p,n,!!r.closed);res.push({c,px,closed:!!r.closed,feat:pinches(c,!!r.closed,step)})}}
   return res;
 }
-function hash(edges){const G=.1,m=new Map();edges.forEach((e,k)=>e.c.forEach((p,i)=>{const n=e.c.length,a=e.c[(i+n-1)%n],b=e.c[(i+1)%n],l=hyp(b[0]-a[0],b[1]-a[1])||1,key=Math.floor(p[0]/G)*10007+Math.floor(p[1]/G);
-    let v=m.get(key);if(!v)m.set(key,v=[]);v.push([p[0],p[1],(b[1]-a[1])/l,-(b[0]-a[0])/l,k,i])}));
-  return (x,y,R=.1)=>{let b=null,bd=R*R;const gx=Math.floor(x/G),gy=Math.floor(y/G);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const v=m.get((gx+i)*10007+gy+j);if(v)for(const p of v){const e=(p[0]-x)**2+(p[1]-y)**2;if(e<bd){bd=e;b=p}}}return b&&{p:b,d:Math.sqrt(bd)}}}
+// raster of the nearest edge point, only around the spots of interest
+const GR=.03,REACH=.13;
+function raster(edges,spots){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const c of spots){x0=Math.min(x0,c[0]);y0=Math.min(y0,c[1]);x1=Math.max(x1,c[0]);y1=Math.max(y1,c[1])}
+  x0-=1.5;y0-=1.5;x1+=1.5;y1+=1.5;const W=Math.ceil((x1-x0)/GR)+1,H=Math.ceil((y1-y0)/GR)+1,at=new Int32Array(W*H).fill(-1),dd=new Float32Array(W*H).fill(9),P=[],k=Math.ceil(REACH/GR);
+  const ok=p=>{for(const c of spots)if(Math.abs(p[0]-c[0])<1.4&&Math.abs(p[1]-c[1])<1.4)return true;return false};
+  for(const e of edges){const c=e.c,n=c.length;for(let i=0;i<n;i++){const p=c[i];if(p[0]<x0||p[1]<y0||p[0]>x1||p[1]>y1||!ok(p))continue;
+    const a=c[(i+n-1)%n],b=c[(i+1)%n],l=hyp(b[0]-a[0],b[1]-a[1])||1,id=P.length/4;P.push(p[0],p[1],(b[1]-a[1])/l,-(b[0]-a[0])/l);
+    const gx=Math.round((p[0]-x0)/GR),gy=Math.round((p[1]-y0)/GR);
+    for(let v=Math.max(0,gy-k);v<=Math.min(H-1,gy+k);v++)for(let u=Math.max(0,gx-k);u<=Math.min(W-1,gx+k);u++){const d=(x0+u*GR-p[0])**2+(y0+v*GR-p[1])**2,j=v*W+u;if(d<dd[j]){dd[j]=d;at[j]=id}}}}
+  const Q=Float64Array.from(P),N=Q.length/4;
+  return {P:Q,find:(x,y)=>{const u=Math.round((x-x0)/GR),v=Math.round((y-y0)/GR);if(u<0||v<0||u>=W||v>=H)return -1;const j=at[v*W+u];if(j<0)return j;
+    let b=j,m=9;for(let i=Math.max(0,j-4);i<=Math.min(N-1,j+4);i++){const d=(Q[4*i]-x)**2+(Q[4*i+1]-y)**2;if(d<m){m=d;b=i}}return b}};
+}
 // features of a piece side in its own frame
 function sideFeat(side){const c=resample(side,Math.max(40,Math.round(1.7/.02)),false);let L=0;for(let i=1;i<c.length;i++)L+=hyp(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]);const f=pinches(c,false,L/(c.length-1));return f.sort((a,b)=>a.neck-b.neck)[0]}
-function prep(sh){if(!sh.feat)sh.feat=sh.sides.map(sideFeat);return sh}
-// try piece side s in gap feature g
-function fit(sh,s,g,near){
+function prep(sh){if(!sh.feat){sh.feat=sh.sides.map(sideFeat);sh.flat=sh.sides.map(s=>Float64Array.from(s.flat()))}return sh}
+// lay piece side s into gap feature g; o,k: second gap feature and the piece side that belongs there
+function fit(sh,s,g,near,o,k){
   const pf=sh.feat[s];if(!pf||pf.sign!=-g.sign)return null;
-  const t=g.ang-pf.ang,C=Math.cos(t),S=Math.sin(t);let T={t,C,S,k:1,x:g.x-C*pf.x+S*pf.y,y:g.y-S*pf.x-C*pf.y};
-  const ap=(T,p)=>[T.k*(T.C*p[0]-T.S*p[1])+T.x,T.k*(T.S*p[0]+T.C*p[1])+T.y];
-  let use=[s],kerf=0,r=9,parts;
-  for(let it=0;it<9;it++){
-    if(it==3||it==6){use=[s];for(let o=0;o<4;o++)if(o!=s){let c=0,n=0;for(let i=5;i<55;i+=3){const q=ap(T,sh.sides[o][i]);n++;if(near(q[0],q[1],it==3?.09:.06))c++}if(c/n>.85)use.push(o)}}
-    const a=[],b=[],off=[];let e2=0,n=0;parts=[];
-    for(const o of use){let se=0,sn=0;for(let i=4;i<56;i++){const q=ap(T,sh.sides[o][i]),m=near(q[0],q[1],.1);n++;sn++;if(!m){e2+=.01;se+=.01;continue}
-      // allow a uniform cutting/lighting gap along the edge normal
-      const nn=(q[0]-m.p[0])*m.p[2]+(q[1]-m.p[1])*m.p[3];off.push(nn);
-      a.push(sh.sides[o][i]);b.push([m.p[0]+kerf*m.p[2],m.p[1]+kerf*m.p[3]]);
-      const e=(q[0]-m.p[0]-kerf*m.p[2])**2+(q[1]-m.p[1]-kerf*m.p[3])**2;e2+=e;se+=e}
-      parts.push(Math.sqrt(se/sn))}
-    r=Math.sqrt(e2/n);if(a.length<n*.6||r>.09)return null;
-    kerf=Math.max(-.03,Math.min(.03,med(off)));
-    // similarity with limited scale
-    const R=rigid(a,b);let num=0,den=0;const m=p=>p.reduce((s,q)=>[s[0]+q[0]/p.length,s[1]+q[1]/p.length],[0,0]),A=m(a),Bm=m(b);
-    for(let i=0;i<a.length;i++){const u=a[i][0]-A[0],v=a[i][1]-A[1],x=R.C*u-R.S*v,y=R.S*u+R.C*v;num+=x*(b[i][0]-Bm[0])+y*(b[i][1]-Bm[1]);den+=x*x+y*y}
-    const k=Math.max(.95,Math.min(1.05,num/den));T={t:R.t,C:R.C,S:R.S,k,x:Bm[0]-k*(R.C*A[0]-R.S*A[1]),y:Bm[1]-k*(R.S*A[0]+R.C*A[1])};
+  const P=near.P,find=near.find;let c,n,x0,y0; // x'=c*x-n*y+x0 (rotation and scale together)
+  if(o){const q=sh.feat[k],R=rigid([[pf.x,pf.y],[pf.lx,pf.ly],[q.x,q.y],[q.lx,q.ly]],[[g.x,g.y],[g.lx,g.ly],[o.x,o.y],[o.lx,o.ly]]);c=R.C;n=R.S;x0=R.x;y0=R.y}
+  else{const t=g.ang-pf.ang;c=Math.cos(t);n=Math.sin(t);x0=g.x-c*pf.x+n*pf.y;y0=g.y-n*pf.x-c*pf.y}
+  let use=o?[s,k]:[s],kerf=0,parts=[];const steps=[4,3,2,1,1,1],limit=[.075,.05,.035,.03,.03,.03];
+  for(let it=0;it<6;it++){const st=steps[it];
+    if(it==2||it==4){use=[s];for(let j=0;j<4;j++)if(j!=s){const f=sh.flat[j];let h=0,m=0;for(let i=5;i<55;i+=3){const x=f[2*i],y=f[2*i+1],X=c*x-n*y+x0,Y=n*x+c*y+y0,id=find(X,Y);m++;if(id>=0&&(P[4*id]-X)**2+(P[4*id+1]-Y)**2<(it==2?.0064:.0036))h++}if(h/m>.85)use.push(j)}
+      if(o&&use.length<2)return null}
+    let e2=0,cnt=0,m=0,ax=0,ay=0,bx=0,by=0,ox=0;const A=[],off=[];parts=[];
+    for(const j of use){const f=sh.flat[j];let se=0,sn=0;for(let i=4;i<56;i+=st){const x=f[2*i],y=f[2*i+1],X=c*x-n*y+x0,Y=n*x+c*y+y0,id=find(X,Y);sn++;
+        if(id<0){se+=.01;continue}const nx=P[4*id+2],ny=P[4*id+3],dx=X-P[4*id],dy=Y-P[4*id+1];const nn=dx*nx+dy*ny,e=(nn-kerf)**2+Math.max(0,Math.abs(dx*ny-dy*nx)-.011)**2;if(e>.01){se+=.01;continue}
+        se+=e;off.push(nn);const u=X-(nn-kerf)*nx,v=Y-(nn-kerf)*ny;A.push(x,y,u,v);ax+=x;ay+=y;bx+=u;by+=v;m++}
+      e2+=se;cnt+=sn;parts.push(Math.sqrt(se/sn))}
+    const r=Math.sqrt(e2/cnt);if(m<cnt*.6||r>limit[it])return null;
+    if(it==5)return {r,use,parts,kerf,ap:p=>[c*p[0]-n*p[1]+x0,n*p[0]+c*p[1]+y0]};
+    if(it)kerf=Math.max(-.03,Math.min(.03,med(off)));
+    ax/=m;ay/=m;bx/=m;by/=m;let sc=0,ss=0,q=0;for(let i=0;i<A.length;i+=4){const x=A[i]-ax,y=A[i+1]-ay,u=A[i+2]-bx,v=A[i+3]-by;sc+=x*u+y*v;ss+=x*v-y*u;q+=x*x+y*y}
+    const l=hyp(sc,ss),z=Math.max(.95,Math.min(1.05,l/q));c=z*sc/l;n=z*ss/l;x0=bx-c*ax+n*ay;y0=by-n*ax-c*ay;
   }
-  return {r,use,T,kerf,parts,ap:p=>ap(T,p)};
 }
-// rank library pieces for each gap feature. inside(x,y): is this spot already covered (piece units)?
-function solve(edges,lib,inside,only){
-  const near=hash(edges),out=[];
-  edges.forEach((e,k)=>e.feat.forEach(g=>{if(only&&!only(g))return;const c=[];
-    for(const sh of lib){prep(sh);let b=null;for(let s=0;s<4;s++){const m=fit(sh,s,g,near);if(!m)continue;
-        let hit=0,n=0;for(let o=0;o<4;o++)if(!m.use.includes(o))for(let i=6;i<54;i+=4){const q=m.ap(sh.sides[o][i]);n++;if(inside(q[0],q[1]))hit++}
-        m.hit=n?hit/n:0;if(m.hit>.12)continue;m.score=m.r*(m.use.length>1?.8:1);m.s=s;if(!b||m.score<b.score)b=m}
-      if(b)c.push({sh,...b})}
-    c.sort((a,b)=>a.score-b.score);const e0=edges[k];const px=e0.px[(g.i+(g.k>>1))%e0.px.length];out.push({g,px,c})}));
-  return out;
+// final adjustment of a good candidate: allow a slight stretch, which is what a small
+// error in the camera angle looks like. The stretch is held back so wrong pieces gain little.
+function polish(sh,m,near,strain=.02){
+  const P=near.P,pts=[];for(const j of m.use)for(let i=4;i<56;i++)pts.push([...m.ap(sh.sides[j][i]),j]);
+  let cx=0,cy=0;for(const p of pts){cx+=p[0]/pts.length;cy+=p[1]/pts.length}
+  let a=[0,0,0,0,0,0,m.kerf];const at=(x,y)=>[x+a[0]*(x-cx)+a[1]*(y-cy)+a[4],y+a[2]*(x-cx)+a[3]*(y-cy)+a[5]];let parts,r;
+  for(let it=0;it<4;it++){const M=Array.from({length:7},()=>new Float64Array(8)),e={};
+    for(const [x,y,j] of pts){const [X,Y]=at(x,y),id=near.find(X,Y),o=e[j]||(e[j]=[0,0]);o[1]++;if(id<0){o[0]+=.01;continue}
+      const nx=P[4*id+2],ny=P[4*id+3],dx=X-P[4*id],dy=Y-P[4*id+1],q=dx*nx+dy*ny-a[6],t=Math.max(0,Math.abs(dx*ny-dy*nx)-.011),d=q*q+t*t;o[0]+=Math.min(.01,d);if(d>.0016)continue;
+      const u=x-cx,v=y-cy,g=[nx*u,nx*v,ny*u,ny*v,nx,ny,-1];for(let i=0;i<7;i++){for(let k=0;k<7;k++)M[i][k]+=g[i]*g[k];M[i][7]-=g[i]*q}}
+    parts=Object.values(e).map(o=>Math.sqrt(o[0]/o[1]));r=Math.sqrt(Object.values(e).reduce((s,o)=>s+o[0],0)/pts.length);if(it==3)break;
+    const w=pts.length*3.6e-5/(strain*strain);const pen=(i,j,c)=>{const g=[0,0,0,0];g[i]+=1;g[j]+=c;let v=0;for(let k=0;k<4;k++)v+=g[k]*a[k];for(let p=0;p<4;p++){for(let q=0;q<4;q++)M[p][q]+=w*g[p]*g[q];M[p][7]-=w*g[p]*v}};
+    pen(0,3,1);pen(0,3,-1);pen(1,2,1);const wk=pts.length*3.6e-5/2.5e-4;M[6][6]+=wk;M[6][7]-=wk*a[6];
+    for(let i=0;i<7;i++){let b=i;for(let k=i;k<7;k++)if(Math.abs(M[k][i])>Math.abs(M[b][i]))b=k;[M[i],M[b]]=[M[b],M[i]];if(Math.abs(M[i][i])<1e-9)return m;for(let k=0;k<7;k++)if(k!=i){const f=M[k][i]/M[i][i];for(let q=i;q<8;q++)M[k][q]-=f*M[i][q]}}
+    a=a.map((v,i)=>v+M[i][7]/M[i][i])}
+  const ap=m.ap,A=a;return {...m,r,parts,ap:p=>{const [x,y]=ap(p);return [x+A[0]*(x-cx)+A[1]*(y-cy)+A[4],y+A[2]*(x-cx)+A[3]*(y-cy)+A[5]]}};
 }
 function unmapper(cal,w,h){ // numeric inverse of cal.map
   const J=(p)=>{const a=cal.map(p),b=cal.map([p[0]+1,p[1]]),c=cal.map([p[0],p[1]+1]);return [a,b[0]-a[0],b[1]-a[1],c[0]-a[0],c[1]-a[1]]};
   return q=>{let p=[w/2,h/2];for(let i=0;i<5;i++){const [a,A,C,B,D]=J(p),dx=q[0]-a[0],dy=q[1]-a[1],t=A*D-B*C;p=[p[0]+(D*dx-B*dy)/t,p[1]+(A*dy-C*dx)/t]}return p}}
-function gapSolve(d,cal,lib,only){const E=gapEdges(d,cal),un=unmapper(cal,d.w,d.h),ids=new Set(d.regions.map(r=>r.id));
-  const inside=(x,y)=>{const p=un([x,y]),X=Math.round(p[0]),Y=Math.round(p[1]);if(X<0||Y<0||X>=d.w||Y>=d.h)return 0;return ids.has(d.lab[Y*d.w+X])};
-  return {edges:E,un,res:solve(E,lib,inside,only)}}
 // ---- one-call helpers used by the app ----
 // A piece only counts if wood surrounds it and its outline is clean
 function clean(d){const {w,h,lab}=d,rough=p=>{let L=0;const c=p.raw;for(let i=1;i<c.length;i++)L+=hyp(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]);return p.ro=L/Math.sqrt(p.area)};
   const m=d.pieces.length?med(d.pieces.map(rough)):0;
   d.pieces=d.pieces.filter(p=>{if(rough(p)>m*1.12)return false;let t=0;const n=p.out.length;for(let i=0;i<n;i++){const a=p.out[(i+n-2)%n],b=p.out[(i+2)%n],l=hyp(b[0]-a[0],b[1]-a[1])||1,x=Math.round(p.out[i][0]+(b[1]-a[1])/l*4),y=Math.round(p.out[i][1]-(b[0]-a[0])/l*4);if(x>=0&&y>=0&&x<w&&y<h){const v=lab[y*w+x];if(v&&v!=p.c.id)t++}}return t/n<.13});
   return d}
-function analyse(img){const d=clean(detect(img)),cal=calibrate(d.pieces,d.w,d.h);return {d,cal,shapes:shapes(d,cal)}}
+function analyse(img,lib){const d=clean(detect(img));let cal=calibrate(d.pieces,d.w,d.h),sh=shapes(d,cal);const k=lib&&lib.length?recalibrate(d,cal,sh,lib):null;if(k){cal=k;sh=shapes(d,cal)}return {d,cal,shapes:sh,known:k?k.known:0}}
+// Pieces scanned before are a ruler: find the camera angle at which they keep their known shape
+function recalibrate(d,cal,sh,lib){
+  const f=.751*Math.max(d.w,d.h),make=(a,b,u)=>{const R=rectifier(a,b,d.w,d.h,f);return p=>{const q=R(p);return [q[0]/u,q[1]/u]}};
+  let P=[cal.tx,cal.ty,Math.log(cal.unit)],known=0,start=null;
+  for(let round=0;round<2;round++){const now=round?shapes(d,{map:make(P[0],P[1],Math.exp(P[2]))}):sh,M=[];
+    now.forEach((s,i)=>{let b=null,m=round?.021:.034,second=9;for(const q of lib){const z=same(q,s);if(z.d<m){second=b?m:9;m=z.d;b={q,z}}else if(z.d<second)second=z.d}
+      if(b&&m<second*.8)M.push({a:cat(b.q.sides,0,4).filter((_,j)=>j%5==2),b:s.spx.slice(b.z.s).concat(s.spx.slice(0,b.z.s)).flat().filter((_,j)=>j%5==2),m})});
+    if(M.length<2)return round?{...start,known}:null;M.sort((x,y)=>x.m-y.m);M.length=Math.min(M.length,10);known=M.length;
+    const cost=v=>{const g=make(v[0],v[1],Math.exp(v[2]));let t=0;for(const o of M){const b=o.b.map(g),T=rigid(o.a,b);let e=0;for(let i=0;i<b.length;i++){const q=apply(T,o.a[i]);e+=(q[0]-b[i][0])**2+(q[1]-b[i][1])**2}t+=Math.min(.002,e/b.length)}return t/M.length+2e-5*((v[0]-cal.tx)**2+(v[1]-cal.ty)**2)};
+    let best=cost(P);for(let st=round?.01:.04;st>.0012;st/=2)for(let go=1,n=0;go&&n<12;n++){go=0;for(let i=0;i<3;i++)for(const q of [st,-st]){const v=P.slice();v[i]+=i==2?q/2:q;const c=cost(v);if(c<best){best=c;P=v;go=1}}}
+    start={tx:P[0],ty:P[1],unit:Math.exp(P[2]),map:make(P[0],P[1],Math.exp(P[2]))}}
+  return {...start,known};
+}
 // no loose pieces in view: take the scale from the width of the tabs
 function guessScale(d,cal,lib,start){const L=[];for(const s of lib){prep(s);s.feat.forEach(f=>f&&L.push(f.neck))}const want=med(L);let u=start||Math.max(d.w,d.h)/20;const R=rectifier(0,0,d.w,d.h,.751*Math.max(d.w,d.h));
   const mk=u=>({tx:0,ty:0,unit:u,guess:true,map:p=>{const q=R(p);return [q[0]/u,q[1]/u]}});
@@ -241,18 +272,21 @@ function suggest(d,cal,lib,opt={}){
   if(opt.tap){const t=cal.map(opt.tap),near=slots.map(s=>({s,d:hyp(s.c[0]-t[0],s.c[1]-t[1])})).sort((a,b)=>a.d-b.d)[0];
     if(near&&near.d<.6){slots.length=0;slots.push(near.s)}else{const o=F.map(o=>({o,d:hyp(o.c[0]-t[0],o.c[1]-t[1])})).sort((a,b)=>a.d-b.d)[0];slots.length=0;if(o&&o.d<1.2)slots.push({f:[o.o.g],c:o.o.c})}}
   if(opt.around){const t=cal.map(opt.around),D=s=>hyp(s.c[0]-t[0],s.c[1]-t[1]);slots.sort((a,b)=>D(a)-D(b));slots.length=Math.min(slots.length,opt.max||5)}
-  const nearF=hash(E),out=[];
+  if(!slots.length){const e=[];e.lines=E.filter(e=>e.c.length*.02>6).map(e=>e.c.filter((_,i)=>i%5==0));return e}
+  const nearF=raster(E,slots.map(s=>s.c)),out=[];
   // cheap check: would the piece's second tab land on the second known edge?
-  const plausible=(sh,k,g,o)=>{const a=sh.feat[k];if(!a||a.sign!=-g.sign)return false;const t=g.ang-a.ang,C=Math.cos(t),S=Math.sin(t);
-    for(let j=0;j<4;j++){const b=sh.feat[j];if(j==k||!b||b.sign!=-o.sign)continue;const x=b.x-a.x,y=b.y-a.y;if(hyp(g.x+C*x-S*y-o.x,g.y+S*x+C*y-o.y)<.3)return true}return false};
+  const plausible=(sh,k,g,o)=>{const a=sh.feat[k];if(!a||a.sign!=-g.sign)return -1;const t=g.ang-a.ang,C=Math.cos(t),S=Math.sin(t);
+    for(let j=0;j<4;j++){const b=sh.feat[j];if(j==k||!b||b.sign!=-o.sign)continue;const x=b.x-a.x,y=b.y-a.y;if(hyp(g.x+C*x-S*y-o.x,g.y+S*x+C*y-o.y)<.3)return j}return -1};
   for(const s of slots){const two=s.f.length>1,cs=[];
-    for(const sh of lib){prep(sh);let b=null;for(const g of s.f)for(let k=0;k<4;k++){if(two&&!plausible(sh,k,g,g===s.f[0]?s.f[1]:s.f[0]))continue;const m=fit(sh,k,g,nearF);if(!m||(two&&m.use.length<2))continue;
+    for(const sh of lib){prep(sh);let b=null;for(let k=0;k<4;k++){const g=s.f[0],j=two?plausible(sh,k,g,s.f[1]):0;if(j<0)continue;const m=two?fit(sh,k,g,nearF,s.f[1],j):fit(sh,k,g,nearF);if(!m||(two&&m.use.length<2))continue;
         let hit=0,n=0;for(let o=0;o<4;o++)if(!m.use.includes(o))for(let i=6;i<54;i+=4){const q=m.ap(sh.sides[o][i]);n++;if(inside(q[0],q[1]))hit++}
         if(n&&hit/n>.12)continue;m.score=Math.max(...m.parts)*.5+m.r*.5;if(!b||m.score<b.score)b=m}
-      if(b&&b.score<(two?.018:.012))cs.push({id:sh.id,score:b.score,sides:b.use.length,outline:sh.sides.flat().map(p=>un(b.ap(p)))})}
-    if(!cs.length)continue;cs.sort((a,b)=>a.score-b.score);
+      if(b&&b.score<(two?.022:.012))cs.push({sh,b,score:b.score})}
+    if(!cs.length)continue;cs.sort((a,b)=>a.score-b.score);cs.length=Math.min(cs.length,10);
+    if(two)for(const c of cs){c.b=polish(c.sh,c.b,nearF,opt.strain);c.score=Math.max(...c.b.parts)*.5+c.b.r*.5}
+    cs.sort((a,b)=>a.score-b.score);
     const margin=cs[1]?cs[1].score/cs[0].score:2;
-    out.push({px:un(s.c),two,cands:cs.slice(0,8),margin,strong:two&&cs[0].score<.0115&&margin>1.2})}
+    out.push({px:un(s.c),two,cands:cs.slice(0,6).map(c=>({id:c.sh.id,score:c.score,sides:c.b.use.length,outline:c.sh.sides.flat().map(p=>un(c.b.ap(p)))})),margin,strong:two&&cs[0].score<.0092&&margin>1.18})}
   // outline of the puzzle, for the map
   const lines=E.filter(e=>e.c.length*.02>6).map(e=>e.c.filter((_,i)=>i%5==0));
   // one entry per spot
@@ -289,7 +323,7 @@ function detect(img,opt={}){
     const s=[],bg=[];const pad=6,X0=Math.max(0,c.x0-pad),Y0=Math.max(0,c.y0-pad),X1=Math.min(w-1,c.x1+pad),Y1=Math.min(h-1,c.y1+pad);
     const step=c.a>20000?5:2;
     for(let y=Y0;y<=Y1;y+=step)for(let x=X0;x<=X1;x+=step){const i=y*w+x;if(lab[i]==c.id)s.push(B[i]);else if(!mask[i])bg.push(B[i])}
-    c.I=med(s);c.K=bg.length?med(bg):40;c.T=c.K+(c.I-c.K)*.5;
+    c.I=medByte(s);c.K=bg.length?medByte(bg):40;c.T=c.K+(c.I-c.K)*.5;
     if(c.edge||c.a>n*.02)continue;
     cl.push(c);
   }
@@ -304,5 +338,5 @@ function detect(img,opt={}){
   if(pieces.length>2){const m=med(pieces.map(p=>p.area));for(let i=pieces.length;i--;)if(pieces[i].area>1.6*m||pieces[i].area<.55*m){blobs.push(pieces[i].c);pieces.splice(i,1)}}
   return {f,mask,lab,pieces,blobs,regions,w,h};
 }
-root.PZ={blueRed,blur,components,contours,area,resample,corners,sideInfo,detect,med,calibrate,rectifier,rigid,apply,shapes,cat,dist,same,gapEdges,gapSolve,solve,fit,prep,pinches,analyse,suggest,guessScale,place,agree};
+root.PZ={blueRed,blur,components,contours,area,resample,corners,sideInfo,detect,med,calibrate,rectifier,rigid,apply,shapes,cat,dist,same,gapEdges,fit,prep,pinches,analyse,suggest,guessScale,place,agree,recalibrate};
 })(typeof module!=='undefined'?module.exports:self);

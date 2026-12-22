@@ -1,16 +1,39 @@
 # Puzzle finder
 
+**[Try it: puzzle.pybay.de](https://puzzle.pybay.de)** (open it on your phone)
+
 Phone camera web app that matches plain white jigsaw pieces by shape. Scan the
 loose pieces, point at a corner of the gap, and it shows which piece fits and
-where it lies on the table. Tap a picture to zoom out in steps. Overlapping scans are joined
-into a map of the table that points from the piece to its place.
+where it lies on the table. Overlapping scans are joined into a map that points
+from the piece to its place.
+
+<img src="docs/detail.jpg" width="300" alt="App showing where a piece lies and where it goes">
 
 Corners of the gap work best: with two known edges there is usually one clear
-match, with a single edge many pieces look alike.
+match, with a single edge many pieces look alike. Keep a few scanned loose
+pieces in view: the app uses them to work out the camera angle.
 
 > **Vibe-coded with Claude Opus 5.6.** The code, tests and docs were written by
 > AI in Claude Code from a person's prompts, photos and feedback, and tried out
 > on a real puzzle. It has had no line-by-line human code review.
+
+## Results
+
+The first three matches, found in ordinary handheld photos of a real puzzle with
+a large white area. All three were tried on the table and fitted. Every match
+tried since then has fitted too, according to the person solving it; nobody has
+kept a formal count.
+
+<img src="docs/matches.jpg" width="600" alt="Pieces A, B and C among the loose pieces, and the places where they fit">
+
+Measured offline on those same photos, so a small sample:
+
+| Test | Result |
+| --- | --- |
+| Same loose piece recognised from another angle | 37 of 38 |
+| Right piece ranked first among 250 (213 of them synthetic) | 7 of 7 views of 3 places |
+| Strong match shown with the camera angle 7 degrees off | 23 of 24 simulated cases (7 of 24 without using known pieces as a ruler) |
+| Wrong "strong match" when the right piece was missing | 0 of 23 spots checked |
 
 ## Local first: nothing leaves your device
 
