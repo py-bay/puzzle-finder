@@ -13,6 +13,9 @@ Corners of the gap work best: with two known edges there is usually one clear
 match, with a single edge many pieces look alike. Keep a few scanned loose
 pieces in view: the app uses them to work out the camera angle.
 
+Loose pieces you have already joined in twos, threes or fours are scanned as one
+larger piece and matched to a gap as a whole.
+
 > **Vibe-coded with Claude Opus 5.6.** The code, tests and docs were written by
 > AI in Claude Code from a person's prompts, photos and feedback, and tried out
 > on a real puzzle. It has had no line-by-line human code review.
@@ -32,8 +35,9 @@ Measured offline on those same photos, so a small sample:
 | --- | --- |
 | Same loose piece recognised from another angle | 37 of 38 |
 | Right piece ranked first among 250 (213 of them synthetic) | 7 of 7 views of 3 places |
-| Strong match shown with the camera angle 7 degrees off | 23 of 24 simulated cases (7 of 24 without using known pieces as a ruler) |
-| Wrong "strong match" when the right piece was missing | 0 of 23 spots checked |
+| Strong match shown with the camera angle 7 degrees off | 20 of 24 simulated cases (7 of 24 without using known pieces as a ruler) |
+| Wrong "strong match" when the right piece was missing | 0 of 25 spots checked |
+| Joined pieces placed in a painted gap, scanned from another photo | right one first in 9 of 12 gaps, strong match in 8, no wrong strong match |
 
 ## Local first: nothing leaves your device
 
