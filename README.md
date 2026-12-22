@@ -7,7 +7,11 @@ loose pieces, point at a corner of the gap, and it shows which piece fits and
 where it lies on the table. Overlapping scans are joined into a map that points
 from the piece to its place.
 
-<img src="docs/detail.jpg" width="300" alt="App showing where a piece lies and where it goes">
+<img src="docs/puzzle.jpg" width="800" alt="Puzzle with two large gaps in its white sky and white loose pieces around it">
+
+| 1. Scan the loose pieces | 2. Point at the gap | 3. See both places |
+| --- | --- | --- |
+| <img src="docs/scan.jpg" width="250" alt="Scanning: recognised pieces are outlined in green, new ones in yellow"> | <img src="docs/match.jpg" width="250" alt="A strong match: the piece circled among the loose ones and shown in pink in the gap"> | <img src="docs/detail.jpg" width="250" alt="Detail view: where the piece lies and where it goes"> |
 
 Corners of the gap work best: with two known edges there is usually one clear
 match, with a single edge many pieces look alike. Keep a few scanned loose
