@@ -57,6 +57,12 @@ The server only delivers those files, and its access log is turned off. A proxy
 or ingress in front of it may still log page requests (IP address, time).
 "Start over" in the app deletes the scanned pieces.
 
+## Battery
+
+The camera pauses while the detail view, the map or another app covers it, and
+switches off completely after a few seconds. An unchanged picture is analysed only
+now and then, and after two minutes without movement the camera pauses until you tap.
+
 ## Files
 
 - `public/core.js` – detection, tilt correction, shape matching (no dependencies)

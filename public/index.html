@@ -112,26 +112,41 @@ function prune(used){const u=new Set(used);for(const k of [...snaps.keys()])if(!
 const hint=t=>{if(Date.now()>noteT)$('hint').textContent=t};
 const say=(t,ms=3500)=>{$('hint').textContent=t;noteT=Date.now()+ms};
 const count=n=>$('count').textContent=n+(n==1?' piece':' pieces');
-function setMode(m){mode=m;$('scan').setAttribute('aria-pressed',m=='scan');$('solve').setAttribute('aria-pressed',m=='solve');$('aim').hidden=!(live&&m=='solve'&&!sug);noteT=0;tap=null;idle()}
+function setMode(m){mode=m;$('scan').setAttribute('aria-pressed',m=='scan');$('solve').setAttribute('aria-pressed',m=='solve');$('aim').hidden=!(live&&m=='solve'&&!sug);noteT=0;tap=null;reps=0;idle()}
 function idle(){hint(mode=='scan'?(live?'Move slowly over the loose pieces':'Add photos of the loose pieces'):(live?'Point at a corner of the gap, with some loose pieces in view':'Add a photo of the gap, with some loose pieces in view'))}
 function enter(){$('start').hidden=true;$('top').hidden=$('bottom').hidden=false;size();idle()}
+const openCam=()=>navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:15}}});
+async function play(st){v.srcObject=st;await v.play();const t=st.getVideoTracks()[0];t.onended=lost;try{await t.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}}
+function camOff(){if(v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null}}
+function lost(){live=false;v.hidden=true;$('aim').hidden=true;$('snapb').hidden=!!sug;clearInterval(loopT);idle()}
+// Battery: no analysis while the camera picture is covered, and the camera itself goes off after a few seconds
+let loopT=0,offT=0,opening=false,nap=false,quiet=0;
+const covered=()=>nap||document.hidden||!$('detail').hidden||!$('map').hidden;
+async function rest(){if(!live)return;clearTimeout(offT);clearInterval(loopT);
+  if(covered()){v.pause();if(nap||document.hidden)camOff();else offT=setTimeout(camOff,4000);return}
+  if(!v.srcObject){if(opening)return;opening=true;let st;try{st=await openCam();if(!live||covered()){st.getTracks().forEach(t=>t.stop());return}await play(st)}catch(e){if(live&&!covered()){camOff();lost();say('The camera did not come back. Reload the page to start it again.',7000)}return}finally{opening=false}
+    if(!live)return camOff();if(covered())return rest()}
+  else try{await v.play()}catch(e){}
+  if(!live||covered())return;prev=null;calm=reps=0;quiet=Date.now();clearInterval(loopT);loopT=setInterval(loop,100)}
+document.addEventListener('visibilitychange',rest);for(const i of ['detail','map'])new MutationObserver(rest).observe($(i),{attributes:true,attributeFilter:['hidden']});
+addEventListener('pointerdown',()=>{quiet=Date.now();if(nap){nap=false;noteT=0;idle();rest()}},true);
 async function camera(){
   const b=$('go');b.disabled=true;b.textContent='Opening camera…';
-  try{const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:15}}});
-    v.srcObject=st;await v.play();try{await st.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
-    live=true;v.hidden=false;enter();$('snapb').hidden=true;requestAnimationFrame(loop);
-    st.getVideoTracks()[0].onended=()=>{live=false;v.hidden=true;$('aim').hidden=true;$('snapb').hidden=false;idle()};
+  try{await play(await openCam());live=true;v.hidden=false;enter();$('snapb').hidden=true;rest();
   }catch(e){enter();$('snapb').hidden=false;say(e&&e.name=='NotAllowedError'?'Camera is blocked here. Use photos, or open this page in Chrome.':'No camera available here. Use photos instead.',7000)}
   b.disabled=false;b.textContent='Start camera';
 }
 // only send frames taken while the phone is steady
-const tiny=document.createElement('canvas');tiny.width=64;tiny.height=48;const tx=tiny.getContext('2d',{willReadFrequently:true});let prev=null,calm=0,lastLoop=0;
-function loop(t){if(!live)return;requestAnimationFrame(loop);if(t-lastLoop<90||!v.videoWidth)return;lastLoop=t;
-  if(document.hidden)return;tx.drawImage(v,0,0,64,48);const d=tx.getImageData(0,0,64,48).data,g=new Uint8Array(3072);let s=0;for(let i=0;i<3072;i++){g[i]=d[4*i+2];if(prev)s+=Math.abs(g[i]-prev[i])}
+const tiny=document.createElement('canvas');tiny.width=64;tiny.height=48;const tx=tiny.getContext('2d',{willReadFrequently:true});let prev=null,calm=0,ref=null,reps=0;
+function loop(){if(!live||covered()||!v.videoWidth)return;tx.drawImage(v,0,0,64,48);const d=tx.getImageData(0,0,64,48).data,g=new Uint8Array(3072);let s=0,z=0;for(let i=0;i<3072;i++){g[i]=d[4*i+2];if(prev)s+=Math.abs(g[i]-prev[i]);if(ref)z+=Math.abs(g[i]-ref[i])}
   const mv=prev?s/3072:99;prev=g;calm=mv<5?calm+1:0;
+  const same=ref&&z/3072<2.5,now=Date.now();if(!same)quiet=now;
+  if(now-quiet>120000){nap=true;say('Camera paused to save battery. Tap to go on.',1e9);rest();return}
   if(busy)return;const wait=Date.now()-lastDone;
-  if(wait<60)return;if(calm<2&&wait<2500){if(wait>1200)hint('Hold still for a moment');return}
-  grab(v,v.videoWidth,v.videoHeight,false);
+  // unchanged picture and nothing to learn: look less often. Unchanged for several looks: only check now and then
+  if(!tap){if(wait<(sug||(same&&mode=='scan'&&last&&last.pieces.length&&last.pieces.every(p=>p.ok))?400:60)||(same&&reps>5&&wait<3000))return}
+  if(calm<2&&wait<2500){if(wait>1200)hint('Hold still for a moment');return}
+  reps=same?reps+1:0;ref=g;grab(v,v.videoWidth,v.videoHeight,false);
 }
 function grab(src,w,h,photo){const k=Math.min(1,(photo?2212:LIVE)/Math.max(w,h));cap.width=Math.round(w*k);cap.height=Math.round(h*k);cx.drawImage(src,0,0,cap.width,cap.height);
   const im=cx.getImageData(0,0,cap.width,cap.height),still=document.createElement('canvas');still.width=cap.width;still.height=cap.height;still.getContext('2d').drawImage(cap,0,0);
@@ -150,7 +165,6 @@ function draw(){const r=over.width/(over.clientWidth||1);ox.setTransform(1,0,0,1
     if(hit){ox.beginPath();ox.arc(p.x,p.y,last.unit*1.3*big(sug.cands[ci]),0,7);ox.stroke()}}
   if(sug&&sug.fid==last.id){path(ox,sug.cands[ci].outline);ox.fillStyle='#ff2d6f80';ox.fill();ox.strokeStyle='#ff2d6f';ox.lineWidth=3/q.k;ox.stroke()}
 }
-setInterval(()=>live&&draw(),400);
 W.onmessage=e=>{const m=e.data;if('count' in m)count(m.count);
   if(m.type=='removed'){undo=m.piece;return}
   if(m.type=='map'){Z.map=m;if(Z.on){const first=!Z.box;scene();if(first)fitAll();paint()}return}
@@ -170,7 +184,7 @@ W.onmessage=e=>{const m=e.data;if('count' in m)count(m.count);
   }
   if(sug&&live){const f=m.pieces.find(p=>p.id==sug.cands[ci].id);if(f&&m.id!=sug.fid){say('There it is! The pink piece.',2500);navigator.vibrate&&navigator.vibrate(120)}}
   if(Z.on)W.postMessage({type:'map'});
-  draw();next();
+  draw();if(live){clearTimeout(fadeT);fadeT=setTimeout(draw,1850)}next();
 };
 function show(s,m){sug={...s,fid:m.id,still:frame.still,unit:m.unit};ci=0;$('card').hidden=false;$('aim').hidden=true;$('snapb').hidden=true;$('mode').hidden=true;card()}
 const big=c=>c.n>1?1+c.n*.25:1; // joined pieces need more room
@@ -182,7 +196,7 @@ function card(){const c=sug.cands[ci];$('title').textContent=$('dt').textContent
   if(u){const im=new Image;im.onload=()=>{if(sug!==mine||ci!==me)return;const X=c.at.x*im.width,Y=c.at.y*im.height,h=Math.min(im.width,im.height)*.3,z=420/(2*h),l=Math.max(0,Math.min(im.width-2*h,X-h)),t=Math.max(0,Math.min(im.height-2*h,Y-h));b.setTransform(z,0,0,z,-l*z,-t*z);b.drawImage(im,0,0);b.strokeStyle='#ff2d6f';b.lineWidth=7/z;b.beginPath();b.arc(X,Y,Math.max(20,im.width*mine.unit/mine.still.width*.95*big(c)),0,7);b.stroke()};im.src=u}
   if(live)say('Now move over the loose pieces, it lights up pink',5000);else say('',10);draw()}
 function close(){sug=null;$('detail').hidden=true;$('card').hidden=true;$('mode').hidden=false;$('snapb').hidden=live;noteT=0;setMode(mode)}
-let undo=null;
+let undo=null,fadeT=0;
 $('no').onclick=$('dno').onclick=()=>{skip.add(sug.cands[ci].id);if(ci<sug.cands.length-1){ci++;card()}else{close();say('Okay. Try another corner.')}};
 $('yes').onclick=$('dyes').onclick=()=>{const id=sug.cands[ci].id;W.postMessage({type:'remove',id});close();draw();const h=$('hint');say('Nice! Piece ticked off. ',6000);const b=document.createElement('button');b.textContent='Undo';b.style.cssText='min-height:44px;padding:0 14px;margin-left:8px;background:#fff;color:#23170c';b.onclick=()=>{if(undo)W.postMessage({type:'restore',piece:undo});undo=null;noteT=0;idle()};h.append(b)};
 $('x').onclick=()=>{skip.add(sug.cands[ci].id);close()};
@@ -194,7 +208,7 @@ over.onclick=e=>{if(mode!='solve')return;const f=live?{width:Math.round(v.videoW
   const q=view(f.width,f.height),r=over.getBoundingClientRect();tap=[(e.clientX-r.left-q.x)/q.k,(e.clientY-r.top-q.y)/q.k];
   if(!live&&!busy)grab(shown,shown.width,shown.height,true);else say('Looking at that spot…',8000)};
 async function next(){if(busy||!queue.length)return;const f=queue.shift();busy=true;try{const b=await createImageBitmap(f);busy=false;grab(b,b.width,b.height,true)}catch(e){busy=false;say('That file is not a readable photo.');next()}}
-$('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;if(sug)close();live=false;v.hidden=true;$('aim').hidden=true;if(v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null}enter();$('snapb').hidden=false;queue.push(...fs);next()};
+$('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;if(sug)close();live=false;v.hidden=true;$('aim').hidden=true;clearTimeout(offT);clearInterval(loopT);camOff();enter();$('snapb').hidden=false;queue.push(...fs);next()};
 // ---- detail view: both pictures at once, each with its own scale ----
 const NAMES=['close-up','nearby','whole photo'],lev=[1,0]; // [where it lies, where it goes]
 function panes(){const c=sug.cands[ci],mine=sug,me=ci,u=snaps.get(c.at.snap);
