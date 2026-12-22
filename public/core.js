@@ -253,9 +253,29 @@ function suggest(d,cal,lib,opt={}){
     if(!cs.length)continue;cs.sort((a,b)=>a.score-b.score);
     const margin=cs[1]?cs[1].score/cs[0].score:2;
     out.push({px:un(s.c),two,cands:cs.slice(0,8),margin,strong:two&&cs[0].score<.0115&&margin>1.2})}
+  // outline of the puzzle, for the map
+  const lines=E.filter(e=>e.c.length*.02>6).map(e=>e.c.filter((_,i)=>i%5==0));
   // one entry per spot
   out.sort((a,b)=>(b.strong-a.strong)||a.cands[0].score-b.cands[0].score);
-  return out.filter((o,i)=>!out.slice(0,i).some(p=>hyp(p.px[0]-o.px[0],p.px[1]-o.px[1])<cal.unit*.5));
+  const res=out.filter((o,i)=>!out.slice(0,i).some(p=>hyp(p.px[0]-o.px[0],p.px[1]-o.px[1])<cal.unit*.5));res.lines=lines;return res;
+}
+// ---- map of the table ----
+const centre=sides=>{let x=0,y=0,n=0;for(const s of sides)for(const p of s){x+=p[0];y+=p[1];n++}return [x/n,y/n]};
+// transform a->b supported by most pairs; ignores pieces that were moved
+function agree(a,b,tol=.5){let best=null;const n=a.length;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+    const da=hyp(a[i][0]-a[j][0],a[i][1]-a[j][1]),db=hyp(b[i][0]-b[j][0],b[i][1]-b[j][1]);if(da<1||Math.abs(da-db)>tol)continue;
+    const T=rigid([a[i],a[j]],[b[i],b[j]]),k=[];for(let q=0;q<n;q++){const p=apply(T,a[q]);if(hyp(p[0]-b[q][0],p[1]-b[q][1])<tol)k.push(q)}
+    if(!best||k.length>best.length)best=k}
+  if(!best||best.length<3||best.length<n*.4)return null;return rigid(best.map(i=>a[i]),best.map(i=>b[i]))}
+// seen: [{piece,sides}] of one photo. Puts them on the shared map and returns the photo's pose
+function place(lib,seen,fresh){
+  const C=seen.map(s=>centre(s.sides)),by=new Map();seen.forEach((s,i)=>{if(s.piece.map){const k=s.piece.map.isl;if(!by.has(k))by.set(k,[]);by.get(k).push(i)}});
+  let T={C:1,S:0,x:0,y:0},isl=fresh;const groups=[...by].filter(g=>g[1].length>2).sort((a,b)=>b[1].length-a[1].length);let main=null;
+  for(const [k,ix] of groups){const at=i=>[seen[i].piece.map.x,seen[i].piece.map.y];
+    if(main===null){const t=agree(ix.map(i=>C[i]),ix.map(at));if(t){T=t;isl=main=k}}
+    else{const t=agree(ix.map(at),ix.map(i=>apply(T,C[i])));if(t)for(const p of lib)if(p.map&&p.map.isl==k){const q=apply(t,[p.map.x,p.map.y]);p.map={isl,x:q[0],y:q[1],o:p.map.o.map(v=>apply(t,v))}}}}
+  seen.forEach((s,i)=>{const q=apply(T,C[i]);s.piece.map={isl,x:q[0],y:q[1],o:s.sides.flat().filter((_,j)=>j%4==0).map(p=>apply(T,p))}});
+  return {T,isl};
 }
 // Detect single pieces and big white regions
 function detect(img,opt={}){
@@ -284,5 +304,5 @@ function detect(img,opt={}){
   if(pieces.length>2){const m=med(pieces.map(p=>p.area));for(let i=pieces.length;i--;)if(pieces[i].area>1.6*m||pieces[i].area<.55*m){blobs.push(pieces[i].c);pieces.splice(i,1)}}
   return {f,mask,lab,pieces,blobs,regions,w,h};
 }
-root.PZ={blueRed,blur,components,contours,area,resample,corners,sideInfo,detect,med,calibrate,rectifier,rigid,apply,shapes,cat,dist,same,gapEdges,gapSolve,solve,fit,prep,pinches,analyse,suggest,guessScale};
+root.PZ={blueRed,blur,components,contours,area,resample,corners,sideInfo,detect,med,calibrate,rectifier,rigid,apply,shapes,cat,dist,same,gapEdges,gapSolve,solve,fit,prep,pinches,analyse,suggest,guessScale,place,agree};
 })(typeof module!=='undefined'?module.exports:self);
