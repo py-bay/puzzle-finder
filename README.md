@@ -55,7 +55,8 @@ third-party request. You don't have to take that on trust:
 
 The server only delivers those files, and its access log is turned off. A proxy
 or ingress in front of it may still log page requests (IP address, time).
-"Start over" in the app deletes the scanned pieces.
+"Start over" in the app deletes the scanned pieces. "Export scan data" on the start
+page saves them as a file on your device, with the photos only if you choose so.
 
 ## Files
 
