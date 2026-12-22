@@ -16,7 +16,7 @@ which piece fits and where it is lying.
 [open an issue](https://github.com/py-bay/puzzle-finder/issues) or write to
 [puzzle.defuse954@passmail.net](mailto:puzzle.defuse954@passmail.net).
 
-<img src="docs/puzzle.jpg" width="800" alt="Puzzle with two large gaps in its white sky and white loose pieces around it">
+<img src="docs/before-after.jpg" width="800" alt="Before: a puzzle with two large gaps in its white sky and a frustrated face drawn into one of them. After: the finished puzzle and a thumbs up.">
 
 ## How to use it
 
