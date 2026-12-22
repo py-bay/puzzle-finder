@@ -2,7 +2,11 @@
 
 Phone camera web app that matches plain white jigsaw pieces by shape. Scan the
 loose pieces, point at a corner of the gap, and it shows which piece fits and
-where it lies on the table.
+where it lies on the table. Tap a picture to zoom out in steps. Overlapping scans are joined
+into a map of the table that points from the piece to its place.
+
+Corners of the gap work best: with two known edges there is usually one clear
+match, with a single edge many pieces look alike.
 
 > **Vibe-coded with Claude Opus 5.6.** The code, tests and docs were written by
 > AI in Claude Code from a person's prompts, photos and feedback, and tried out

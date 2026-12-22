@@ -45,17 +45,28 @@ label.b{background:var(--deep);color:#fff}
 #ask{background:#000a;place-content:center;padding:24px}
 #ask div{background:var(--card);color:var(--ink);padding:18px;border-radius:20px;max-width:360px;display:grid;gap:12px}
 #ask button{background:#ecdfcf;color:var(--ink)}#ask #wipe{background:#b3261e;color:#fff}
+figure button{padding:0;display:block;width:100%;min-height:0;background:none;color:inherit;border-radius:12px;position:relative}
+figure button::after{content:"";position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:10px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2323170c' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6'/%3E%3C/svg%3E") center/22px no-repeat}
+#top div{display:flex;gap:8px}#mapb{background:var(--card);color:var(--ink);min-height:44px;padding:0 16px;font-size:16px;font-weight:700}
+#view{position:absolute;inset:0;background:var(--oak)}
+#zc{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#vt,#vz{position:absolute;left:12px;right:12px;display:flex;gap:8px;max-width:560px;margin:auto}
+#vt{top:12px}#vz{bottom:20px;display:grid}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;flex:1;background:#000b;border-radius:16px;padding:4px}
+.seg button{background:none;color:#fff;min-height:46px;padding:0 6px;font-size:16px}.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:700}
+#vx{background:var(--card);color:var(--ink);padding:0 16px;font-size:16px}
+#vn{justify-self:center;background:#000b;border-radius:14px;padding:8px 14px;font-size:16px;text-align:center}#vn:empty{display:none}
 </style></head><body>
 <video id="v" playsinline muted hidden></video>
 <canvas id="over"></canvas>
 <div id="aim" hidden></div>
-<div id="top" hidden><span id="count">0 pieces</span><button id="more">Start over</button></div>
+<div id="top" hidden><span id="count">0 pieces</span><div><button id="mapb">Map</button><button id="more">Start over</button></div></div>
 <div id="bottom" hidden>
   <div id="hint" role="status"></div>
   <div id="card" hidden>
     <div class="head"><h2 id="title"></h2><button id="x">Close</button></div>
-    <div id="pics"><figure><canvas id="c1" width="420" height="420"></canvas><figcaption>Goes here</figcaption></figure>
-    <figure><canvas id="c2" width="420" height="420"></canvas><figcaption>Lies here</figcaption></figure></div>
+    <div id="pics"><figure><button id="z1" aria-label="Enlarge: where it goes"><canvas id="c1" width="420" height="420"></canvas></button><figcaption>Goes here</figcaption></figure>
+    <figure><button id="z2" aria-label="Enlarge: where it lies"><canvas id="c2" width="420" height="420"></canvas></button><figcaption>Lies here</figcaption></figure></div>
     <div class="row"><button id="no">Try next piece</button><button id="yes">It fits</button></div>
   </div>
   <label class="b" for="file" id="snapb" hidden>Take or choose photo</label>
@@ -70,6 +81,9 @@ label.b{background:var(--deep);color:#fff}
   <div><h1>Puzzle finder</h1><p>Scan the loose pieces, then point at the gap. It matches them by shape.</p>
   <button id="go">Start camera</button><label class="b" for="file" id="alt">Use photos instead</label></div>
 </div>
+<div id="view" hidden><canvas id="zc"></canvas>
+  <div id="vt"><div class="seg" id="vtabs"><button data-v="goal">Goes here</button><button data-v="lies">Lies here</button><button data-v="map">Map</button></div><button id="vx">Close</button></div>
+  <div id="vz"><div id="vn" role="status"></div><div class="seg" id="vlev"><button data-l="0">Close-up</button><button data-l="1">Nearby</button><button data-l="2">Everything</button></div></div></div>
 <div id="ask" hidden><div><strong>Forget all scanned pieces?</strong><button id="wipe">Forget them</button><button id="keep">Keep them</button></div></div>
 <input id="file" type="file" accept="image/*" multiple>
 <script>
@@ -81,7 +95,7 @@ const skip=new Set(),snaps=new Map();
 // snapshots of the table, kept between visits
 let db=null;try{const q=indexedDB.open('puzzle-snaps',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>{db=q.result;const c=db.transaction('s').objectStore('s').openCursor();c.onsuccess=()=>{const r=c.result;if(r){if(!snaps.has(r.key))snaps.set(r.key,r.value);r.continue()}}}}catch(e){}
 const store=f=>{if(db)try{f(db.transaction('s','readwrite').objectStore('s'))}catch(e){}};
-function keepSnap(id,src){const k=1000/Math.max(src.width,src.height),c=document.createElement('canvas');c.width=src.width*k;c.height=src.height*k;c.getContext('2d').drawImage(src,0,0,c.width,c.height);const u=c.toDataURL('image/jpeg',.7);snaps.set(id,u);store(s=>s.put(u,id))}
+function keepSnap(id,src){const k=Math.min(1,1600/Math.max(src.width,src.height)),c=document.createElement('canvas');c.width=src.width*k;c.height=src.height*k;c.getContext('2d').drawImage(src,0,0,c.width,c.height);const u=c.toDataURL('image/jpeg',.7);snaps.set(id,u);store(s=>s.put(u,id))}
 function prune(used){const u=new Set(used);for(const k of [...snaps.keys()])if(!u.has(k)&&(!frame||k!==frame.id)){snaps.delete(k);store(s=>s.delete(k))}}
 const hint=t=>{if(Date.now()>noteT)$('hint').textContent=t};
 const say=(t,ms=3500)=>{$('hint').textContent=t;noteT=Date.now()+ms};
@@ -127,6 +141,7 @@ function draw(){const r=over.width/(over.clientWidth||1);ox.setTransform(1,0,0,1
 setInterval(()=>live&&draw(),400);
 W.onmessage=e=>{const m=e.data;if('count' in m)count(m.count);
   if(m.type=='removed'){undo=m.piece;return}
+  if(m.type=='map'){Z.map=m;if(Z.on&&Z.kind=='map'){const first=!Z.box;scene();if(first)level(Z.lev,true);else paint()}return}
   if(m.type!='frame')return;
   busy=false;lastDone=Date.now();last={...m,t:Date.now()};
   if(m.pieces.some(p=>p.id)&&frame&&frame.id==m.id)keepSnap(m.id,frame.still);
@@ -142,6 +157,7 @@ W.onmessage=e=>{const m=e.data;if('count' in m)count(m.count);
     else if(!sug){if(m.tap)say('Nothing scanned fits there. Scan more pieces or try another corner.');else hint(m.spots.length?'No sure match here. Tap a spot to see the best guess.':'No match here yet. Try another corner, or scan more pieces.')}
   }
   if(sug&&live){const f=m.pieces.find(p=>p.id==sug.cands[ci].id);if(f&&m.id!=sug.fid){say('There it is! The pink piece.',2500);navigator.vibrate&&navigator.vibrate(120)}}
+  if(Z.on&&Z.kind=='map')W.postMessage({type:'map'});
   draw();next();
 };
 function show(s,m){sug={...s,fid:m.id,still:frame.still,unit:m.unit};ci=0;$('card').hidden=false;$('aim').hidden=true;$('snapb').hidden=true;$('mode').hidden=true;card()}
@@ -166,6 +182,58 @@ over.onclick=e=>{if(mode!='solve')return;const f=live?{width:Math.round(v.videoW
   if(!live&&!busy)grab(shown,shown.width,shown.height,true);else say('Looking at that spot…',8000)};
 async function next(){if(busy||!queue.length)return;const f=queue.shift();busy=true;try{const b=await createImageBitmap(f);busy=false;grab(b,b.width,b.height,true)}catch(e){busy=false;say('That file is not a readable photo.');next()}}
 $('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;if(sug)close();live=false;v.hidden=true;$('aim').hidden=true;if(v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null}enter();$('snapb').hidden=false;queue.push(...fs);next()};
+// ---- full-screen viewer: photo of the goal, photo of the piece, map ----
+const Z={on:false,kind:'map',lev:1,x:0,y:0,k:1,box:null,focus:null,map:null},zc=$('zc'),zx=zc.getContext('2d');let anim=0;
+function openView(kind){Z.on=true;Z.kind=kind;$('view').hidden=false;$('vtabs').hidden=!sug;zc.width=zc.clientWidth*Math.min(3,devicePixelRatio||1);zc.height=zc.clientHeight*Math.min(3,devicePixelRatio||1);tab(kind,sug?1:2)}
+function tab(kind,lev){Z.kind=kind;Z.box=null;Z.img=null;for(const b of $('vtabs').children)b.setAttribute('aria-pressed',b.dataset.v==kind);$('vn').textContent='';
+  if(kind=='map'){Z.lev=lev;W.postMessage({type:'map'});if(!sug&&lev<2)lev=Z.lev=2;paint();return}
+  const c=sug.cands[ci];
+  if(kind=='goal'){Z.img=sug.still;Z.shape=c.outline;ready()}
+  else{const u=snaps.get(c.at.snap);if(!u){$('vn').textContent='No photo of this piece yet';return paint()}const im=new Image;im.onload=()=>{if(Z.kind!='lies')return;Z.img=im;Z.shape=null;ready()};im.src=u}
+  function ready(){const im=Z.img,s=im.width/sug.still.width;Z.unit=sug.unit*s;Z.box=[0,0,im.width,im.height];
+    if(Z.shape){let x=0,y=0;for(const p of Z.shape){x+=p[0];y+=p[1]}Z.focus=[x/Z.shape.length,y/Z.shape.length]}else Z.focus=[c.at.x*im.width,c.at.y*im.height];level(lev,true)}}
+const bounds=ps=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of ps){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}return [a,b,c-a,d-b]};
+// put separately scanned areas next to each other
+function scene(){const M=Z.map,g=new Map(),add=(isl,ps)=>{if(!g.has(isl))g.set(isl,[]);g.get(isl).push(...ps)},cand=sug&&sug.cands[ci];
+  M.pieces.forEach(p=>add(p.isl,p.o));if(cand&&cand.goal)add(cand.goal.isl,cand.goal.o);if(M.board&&g.has(M.board.isl))M.board.lines.forEach(l=>add(M.board.isl,l));
+  let x=0;Z.off=new Map();const all=[];for(const [k,ps] of [...g].sort((a,b)=>b[1].length-a[1].length)){const b=bounds(ps);Z.off.set(k,[x-b[0],-b[1]]);all.push([x,0],[x+b[2],b[3]]);x+=b[2]+1.5}
+  if(!all.length){Z.box=null;$('vn').textContent='Scan some loose pieces to build the map';return}
+  Z.box=bounds(all);Z.unit=1;const at=(isl,p)=>{const o=Z.off.get(isl);return [p[0]+o[0],p[1]+o[1]]};
+  Z.focus=[Z.box[0]+Z.box[2]/2,Z.box[1]+Z.box[3]/2];Z.pts=null;
+  if(cand){const p=M.pieces.find(p=>p.id==cand.id),A=p&&at(p.isl,[p.x,p.y]);let B=null;if(cand.goal){const b=bounds(cand.goal.o);B=at(cand.goal.isl,[b[0]+b[2]/2,b[1]+b[3]/2])}if(A)Z.focus=A;Z.pts=A&&B&&p.isl==cand.goal.isl?[A,B]:null}
+  $('vn').textContent=g.size>1?g.size+' separate areas. Scan the pieces between them to join them.':''}
+// zoom steps
+function level(l,jump){Z.lev=l;for(const b of $('vlev').children)b.setAttribute('aria-pressed',+b.dataset.l==l);if(!Z.box)return paint();
+  const w=zc.clientWidth,h=zc.clientHeight-170,b=Z.box,fit=Math.min(w/b[2],h/b[3])*.95;let k=fit,x=b[0]+b[2]/2,y=b[1]+b[3]/2;
+  if(l<2){k=Math.max(fit,Math.min(w,h)/(Z.unit*(l?8:2.6)));[x,y]=Z.focus}
+  const to={k,x,y},fr={k:Z.k,x:Z.x,y:Z.y};cancelAnimationFrame(anim);
+  if(jump||matchMedia('(prefers-reduced-motion:reduce)').matches){Object.assign(Z,to);return paint()}
+  const t0=performance.now();(function go(t){const q=Math.max(0,Math.min(1,(t-t0)/280)),e=q*q*(3-2*q);Z.k=fr.k*(to.k/fr.k)**e;Z.x=fr.x+(to.x-fr.x)*e;Z.y=fr.y+(to.y-fr.y)*e;paint();if(q<1)anim=requestAnimationFrame(go)})(t0)}
+function paint(){const r=zc.width/(zc.clientWidth||1),c=zx;c.setTransform(1,0,0,1,0,0);c.fillStyle='#c07a2c';c.fillRect(0,0,zc.width,zc.height);if(!Z.box)return;
+  const k=Z.k*r;c.setTransform(k,0,0,k,zc.width/2-Z.x*k,zc.height/2-Z.y*k);c.lineJoin='round';const px=1/Z.k;
+  if(Z.kind!='map'){c.drawImage(Z.img,0,0);c.strokeStyle='#ff2d6f';if(Z.shape){path(c,Z.shape);c.fillStyle='#ff2d6f80';c.fill();c.lineWidth=3*px;c.stroke()}
+    c.lineWidth=4*px;c.beginPath();c.arc(Z.focus[0],Z.focus[1],Math.max(Z.unit*1.05,18*px),0,7);if(!Z.shape||Z.lev==2)c.stroke();return}
+  const M=Z.map,cand=sug&&sug.cands[ci],put=(isl,o)=>{const d=Z.off.get(isl);return o.map(p=>[p[0]+d[0],p[1]+d[1]])};
+  if(M.board&&Z.off.has(M.board.isl)){c.strokeStyle='#5b3310';c.lineWidth=2*px;for(const l of M.board.lines){c.beginPath();put(M.board.isl,l).forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke()}}
+  for(const p of M.pieces){if(!Z.off.has(p.isl))continue;const hit=cand&&p.id==cand.id;path(c,put(p.isl,p.o));c.fillStyle=hit?'#ff2d6f':'#fff';c.fill();c.strokeStyle='#5b3310';c.lineWidth=1.2*px;c.stroke()}
+  if(cand&&cand.goal&&Z.off.has(cand.goal.isl)){path(c,put(cand.goal.isl,cand.goal.o));c.fillStyle='#ff2d6f55';c.fill();c.strokeStyle='#ff2d6f';c.lineWidth=3*px;c.stroke()}
+  if(Z.pts){const [A,B]=Z.pts,a=Math.atan2(B[1]-A[1],B[0]-A[0]),L=Math.hypot(B[0]-A[0],B[1]-A[1]);if(L>1.8){const s=[A[0]+Math.cos(a)*.7,A[1]+Math.sin(a)*.7],e=[B[0]-Math.cos(a)*.7,B[1]-Math.sin(a)*.7],h=Math.min(.6,14*px);c.strokeStyle='#ff2d6f';c.lineWidth=4*px;c.beginPath();c.moveTo(...s);c.lineTo(...e);c.moveTo(e[0]-h*Math.cos(a-.5),e[1]-h*Math.sin(a-.5));c.lineTo(...e);c.lineTo(e[0]-h*Math.cos(a+.5),e[1]-h*Math.sin(a+.5));c.stroke()}}
+}
+$('z1').onclick=()=>openView('goal');$('z2').onclick=()=>openView('lies');$('mapb').onclick=()=>openView('map');
+$('vx').onclick=()=>{Z.on=false;$('view').hidden=true};
+$('vtabs').onclick=e=>{const v=e.target.dataset.v;if(v)tab(v,Z.lev<0?1:Z.lev)};$('vlev').onclick=e=>{const l=e.target.dataset.l;if(l)level(+l)};
+// drag to move, pinch or wheel to zoom, tap for the next step
+const fp=new Map();let moved=0;
+const free=()=>{Z.lev=-1;for(const b of $('vlev').children)b.setAttribute('aria-pressed',false)};
+function zoomAt(f,X,Y){const cw=zc.clientWidth/2,ch=zc.clientHeight/2,wx=Z.x+(X-cw)/Z.k,wy=Z.y+(Y-ch)/Z.k,b=Z.box,min=Math.min(zc.clientWidth/b[2],zc.clientHeight/b[3])*.5;Z.k=Math.max(min,Math.min(zc.clientWidth/(Z.unit*1.2),Z.k*f));Z.x=wx-(X-cw)/Z.k;Z.y=wy-(Y-ch)/Z.k}
+zc.onpointerdown=e=>{try{zc.setPointerCapture(e.pointerId)}catch(_){}if(!fp.size)moved=0;else moved=99;fp.set(e.pointerId,[e.clientX,e.clientY]);cancelAnimationFrame(anim)};
+zc.onpointermove=e=>{const o=fp.get(e.pointerId);if(!o||!Z.box)return;const n=[e.clientX,e.clientY];
+  if(fp.size==1){moved+=Math.hypot(n[0]-o[0],n[1]-o[1]);if(moved<8){return}Z.x-=(n[0]-o[0])/Z.k;Z.y-=(n[1]-o[1])/Z.k;free()}
+  else if(fp.size==2){const q=[...fp].find(p=>p[0]!=e.pointerId)[1],d0=Math.hypot(o[0]-q[0],o[1]-q[1]),d1=Math.hypot(n[0]-q[0],n[1]-q[1]);if(d0>5&&d1>5)zoomAt(d1/d0,(n[0]+q[0])/2,(n[1]+q[1])/2);Z.x-=(n[0]-o[0])/2/Z.k;Z.y-=(n[1]-o[1])/2/Z.k;free()}
+  fp.set(e.pointerId,n);paint()};
+zc.onpointerup=e=>{fp.delete(e.pointerId);if(moved<8&&!fp.size&&sug)level(Z.lev<0?0:(Z.lev+1)%3)};zc.onpointercancel=e=>fp.delete(e.pointerId);
+zc.onwheel=e=>{e.preventDefault();if(Z.box){zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);free();paint()}};
+addEventListener('resize',()=>{if(Z.on){const r=Math.min(3,devicePixelRatio||1);zc.width=zc.clientWidth*r;zc.height=zc.clientHeight*r;paint()}});
 addEventListener('resize',size);W.postMessage({type:'hello'});size();
 }
 </script></body></html>
