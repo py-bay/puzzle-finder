@@ -10,7 +10,7 @@ the cliff is done, and what is left is sky. White sky. Three hundred pieces of i
 Point your phone at the table. Puzzle finder compares the shapes and shows you
 which piece fits and where it is lying.
 
-**[Open puzzle.pybay.de on your phone](https://puzzle.pybay.de)**. It is free, with nothing to install and no account.
+Open **[puzzle.pybay.de](https://puzzle.pybay.de)** on your phone. It is free, with nothing to install and no account.
 
 **Did it work for you, or not at all?** I'd like to hear both:
 [open an issue](https://github.com/py-bay/puzzle-finder/issues) or write to
