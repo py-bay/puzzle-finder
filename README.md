@@ -1,6 +1,6 @@
 # Puzzle finder
 
-**[Try it: puzzle.pybay.de](https://puzzle.pybay.de)** (open it on your phone)
+**Try it: [puzzle.pybay.de](https://puzzle.pybay.de)** (open it on your phone)
 
 Phone camera web app that matches plain white jigsaw pieces by shape. Scan the
 loose pieces, point at a corner of the gap, and it shows which piece fits and
