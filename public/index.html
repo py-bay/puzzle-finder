@@ -153,11 +153,11 @@ function draw(){const r=over.width/(over.clientWidth||1);ox.setTransform(1,0,0,1
 }
 setInterval(()=>live&&draw(),400);
 W.onmessage=e=>{const m=e.data;if('count' in m)count(m.count);
+  if(m.type=='removed'){undo=m.piece;return}
+  if(m.type=='map'){Z.map=m;if(Z.on){const first=!Z.box;scene();if(first)fitAll();paint()}return}
   if(m.type=='export'){const ver=$('about').querySelector('a+a'),round=(k,x)=>typeof x=='number'&&x%1?Math.round(x*1e4)/1e4:x;
     const out={app:'puzzle-finder',format:1,version:ver&&ver.textContent,exported:new Date().toISOString(),...m.data,photos:m.photos?Object.fromEntries(snaps):null};
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,round)],{type:'application/json'}));a.download='puzzle-scan-'+out.exported.slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return}
-  if(m.type=='removed'){undo=m.piece;return}
-  if(m.type=='map'){Z.map=m;if(Z.on){const first=!Z.box;scene();if(first)fitAll();paint()}return}
   if(m.type!='frame')return;
   busy=false;lastDone=Date.now();last={...m,t:Date.now()};
   if(m.pieces.some(p=>p.id)&&frame&&frame.id==m.id)keepSnap(m.id,frame.still);
