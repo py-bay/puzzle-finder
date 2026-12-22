@@ -25,6 +25,7 @@ function learn(shapes,m){
 }
 onmessage=async e=>{await ready;const m=e.data;
   if(m.type=='hello')return postMessage({type:'hello',...stats()});
+  if(m.type=='export')return postMessage({type:'export',photos:m.photos,data:{next,board,lib:lib.map(strip)}});
   if(m.type=='map')return postMessage({type:'map',board,pieces:lib.filter(p=>p.map&&known(p)).map(p=>({id:p.id,...p.map}))});
   if(m.type=='clear'){lib=[];board=null;save();return postMessage({type:'stats',...stats()})}
   if(m.type=='remove'){const p=lib.find(p=>p.id==m.id);lib=lib.filter(p=>p.id!=m.id);save();return postMessage({type:'removed',piece:p&&strip(p),...stats()})}

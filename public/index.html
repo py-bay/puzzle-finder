@@ -33,19 +33,19 @@ figcaption{font-size:15px;padding-top:4px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #x{background:none;color:var(--ink);min-height:44px;padding:0 8px;font-size:15px}
-#start,#ask{position:absolute;inset:0;display:grid;align-content:end;gap:14px;padding:24px 20px 32px;background:var(--oak)}
+#start,#ask,#exp{position:absolute;inset:0;display:grid;align-content:end;gap:14px;padding:24px 20px 32px;background:var(--oak)}
 #start svg{position:absolute;inset:0 0 auto 0;width:100%;height:58%}
 @media(max-height:640px){#start svg{height:36%}}
 #start>div{position:relative;max-width:520px;width:100%;margin:auto;display:grid;gap:12px}
 h1{font-size:44px;line-height:1.02;margin:0;font-weight:700}
 #start p{margin:0;font-size:18px}
-#about{display:flex;justify-content:center;gap:20px}#start #about{font-size:15px}#about a{color:#fff;padding:10px 0}
+#about{display:flex;justify-content:center;gap:20px}#start #about{font-size:15px}#about{flex-wrap:wrap}#about a,#about button{color:#fff;padding:10px 0;min-height:0;background:none;border-radius:0;font-weight:400;text-decoration:underline}
 #go{background:var(--card);color:var(--ink);font-weight:700;font-size:20px;min-height:62px}
 label.b{background:var(--deep);color:#fff}
 #file{position:absolute;opacity:0;width:1px;height:1px}
-#ask{background:#000a;place-content:center;padding:24px}
-#ask div{background:var(--card);color:var(--ink);padding:18px;border-radius:20px;max-width:360px;display:grid;gap:12px}
-#ask button{background:#ecdfcf;color:var(--ink)}#ask #wipe{background:#b3261e;color:#fff}
+#ask,#exp{background:#000a;place-content:center;padding:24px}
+#ask div,#exp div{background:var(--card);color:var(--ink);padding:18px;border-radius:20px;max-width:360px;display:grid;gap:12px}
+#ask button,#exp button{background:#ecdfcf;color:var(--ink)}#ask #wipe{background:#b3261e;color:#fff}
 figure button{padding:0;display:block;width:100%;min-height:0;background:none;color:inherit;border-radius:12px;position:relative}
 figure button::after{content:"";position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:10px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2323170c' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6'/%3E%3C/svg%3E") center/22px no-repeat}
 #top div{display:flex;gap:8px}#mapb{background:var(--card);color:var(--ink);min-height:44px;padding:0 16px;font-size:16px;font-weight:700}
@@ -87,7 +87,7 @@ figure button::after{content:"";position:absolute;right:8px;bottom:8px;width:34p
   <use href="#pc" fill="#ff2d6f" transform="translate(165 215) rotate(8) scale(1.15)"/></svg>
   <div><h1>Puzzle finder</h1><p>Scan the loose pieces, then point at the gap. It matches them by shape.</p>
   <button id="go">Start camera</button><label class="b" for="file" id="alt">Use photos instead</label>
-  <p id="about"><a href="https://github.com/py-bay/puzzle-finder" target="_blank" rel="noopener">Project on GitHub</a><!--version--></p></div>
+  <p id="about"><a href="https://github.com/py-bay/puzzle-finder" target="_blank" rel="noopener">Project on GitHub</a><!--version--><button id="ex" hidden>Export scan data</button></p></div>
 </div>
 <div id="detail" class="over" hidden>
   <div class="head"><h2 id="dt"></h2><button id="dm" class="b2">Map</button><button id="dx" class="b2">Close</button></div>
@@ -96,6 +96,7 @@ figure button::after{content:"";position:absolute;right:8px;bottom:8px;width:34p
   <div class="row"><button id="dno" class="no">Try next piece</button><button id="dyes" class="yes">It fits</button></div></div>
 <div id="map" class="over" hidden><canvas id="zc"></canvas><button id="vx" class="b2">Close</button><div id="vn" role="status"></div></div>
 <div id="ask" hidden><div><strong>Forget all scanned pieces?</strong><button id="wipe">Forget them</button><button id="keep">Keep them</button></div></div>
+<div id="exp" hidden><div><strong>Save your scan data as a file</strong><span>It stays on this device until you send it to someone. Photos show everything the camera saw, also the room.</span><button id="ex1">Pieces only</button><button id="ex2">Pieces and photos</button><button id="ex0">Cancel</button></div></div>
 <input id="file" type="file" accept="image/*" multiple>
 <script>
 {
@@ -111,7 +112,7 @@ function keepSnap(id,src){const k=Math.min(1,1600/Math.max(src.width,src.height)
 function prune(used){const u=new Set(used);for(const k of [...snaps.keys()])if(!u.has(k)&&(!frame||k!==frame.id)){snaps.delete(k);store(s=>s.delete(k))}}
 const hint=t=>{if(Date.now()>noteT)$('hint').textContent=t};
 const say=(t,ms=3500)=>{$('hint').textContent=t;noteT=Date.now()+ms};
-const count=n=>$('count').textContent=n+(n==1?' piece':' pieces');
+const count=n=>{$('count').textContent=n+(n==1?' piece':' pieces');$('ex').hidden=!n};
 function setMode(m){mode=m;$('scan').setAttribute('aria-pressed',m=='scan');$('solve').setAttribute('aria-pressed',m=='solve');$('aim').hidden=!(live&&m=='solve'&&!sug);noteT=0;tap=null;idle()}
 function idle(){hint(mode=='scan'?(live?'Move slowly over the loose pieces':'Add photos of the loose pieces'):(live?'Point at a corner of the gap, with some loose pieces in view':'Add a photo of the gap, with some loose pieces in view'))}
 function enter(){$('start').hidden=true;$('top').hidden=$('bottom').hidden=false;size();idle()}
@@ -152,6 +153,9 @@ function draw(){const r=over.width/(over.clientWidth||1);ox.setTransform(1,0,0,1
 }
 setInterval(()=>live&&draw(),400);
 W.onmessage=e=>{const m=e.data;if('count' in m)count(m.count);
+  if(m.type=='export'){const ver=$('about').querySelector('a+a'),round=(k,x)=>typeof x=='number'&&x%1?Math.round(x*1e4)/1e4:x;
+    const out={app:'puzzle-finder',format:1,version:ver&&ver.textContent,exported:new Date().toISOString(),...m.data,photos:m.photos?Object.fromEntries(snaps):null};
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,round)],{type:'application/json'}));a.download='puzzle-scan-'+out.exported.slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return}
   if(m.type=='removed'){undo=m.piece;return}
   if(m.type=='map'){Z.map=m;if(Z.on){const first=!Z.box;scene();if(first)fitAll();paint()}return}
   if(m.type!='frame')return;
@@ -188,6 +192,7 @@ $('yes').onclick=$('dyes').onclick=()=>{const id=sug.cands[ci].id;W.postMessage(
 $('x').onclick=()=>{skip.add(sug.cands[ci].id);close()};
 $('scan').onclick=()=>setMode('scan');$('solve').onclick=()=>{skip.clear();setMode('solve');if($('count').textContent[0]=='0')say('Scan some loose pieces first')};
 $('go').onclick=camera;
+$('ex').onclick=()=>$('exp').hidden=false;$('ex0').onclick=()=>$('exp').hidden=true;$('ex1').onclick=$('ex2').onclick=e=>{$('exp').hidden=true;W.postMessage({type:'export',photos:e.target.id=='ex2'})};
 $('more').onclick=()=>$('ask').hidden=false;$('keep').onclick=()=>$('ask').hidden=true;
 $('wipe').onclick=()=>{W.postMessage({type:'clear'});prune([]);last=null;shown=null;skip.clear();$('ask').hidden=true;if(sug)close();setMode('scan');draw()};
 over.onclick=e=>{if(mode!='solve')return;const f=live?{width:Math.round(v.videoWidth*Math.min(1,LIVE/Math.max(v.videoWidth,v.videoHeight))),height:Math.round(v.videoHeight*Math.min(1,LIVE/Math.max(v.videoWidth,v.videoHeight)))}:shown;if(!f||!f.width)return;
