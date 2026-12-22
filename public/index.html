@@ -112,7 +112,7 @@ function keepSnap(id,src){const k=Math.min(1,1600/Math.max(src.width,src.height)
 function prune(used){const u=new Set(used);for(const k of [...snaps.keys()])if(!u.has(k)&&(!frame||k!==frame.id)){snaps.delete(k);store(s=>s.delete(k))}}
 const hint=t=>{if(Date.now()>noteT)$('hint').textContent=t};
 const say=(t,ms=3500)=>{$('hint').textContent=t;noteT=Date.now()+ms};
-const count=n=>{$('count').textContent=n+(n==1?' piece':' pieces');$('ex').hidden=!n};
+const count=n=>$('count').textContent=n+(n==1?' piece':' pieces');
 function setMode(m){mode=m;$('scan').setAttribute('aria-pressed',m=='scan');$('solve').setAttribute('aria-pressed',m=='solve');$('aim').hidden=!(live&&m=='solve'&&!sug);noteT=0;tap=null;idle()}
 function idle(){hint(mode=='scan'?(live?'Move slowly over the loose pieces':'Add photos of the loose pieces'):(live?'Point at a corner of the gap, with some loose pieces in view':'Add a photo of the gap, with some loose pieces in view'))}
 function enter(){$('start').hidden=true;$('top').hidden=$('bottom').hidden=false;size();idle()}
@@ -155,9 +155,6 @@ setInterval(()=>live&&draw(),400);
 W.onmessage=e=>{const m=e.data;if('count' in m)count(m.count);
   if(m.type=='removed'){undo=m.piece;return}
   if(m.type=='map'){Z.map=m;if(Z.on){const first=!Z.box;scene();if(first)fitAll();paint()}return}
-  if(m.type=='export'){const ver=$('about').querySelector('a+a'),round=(k,x)=>typeof x=='number'&&x%1?Math.round(x*1e4)/1e4:x;
-    const out={app:'puzzle-finder',format:1,version:ver&&ver.textContent,exported:new Date().toISOString(),...m.data,photos:m.photos?Object.fromEntries(snaps):null};
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,round)],{type:'application/json'}));a.download='puzzle-scan-'+out.exported.slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return}
   if(m.type!='frame')return;
   busy=false;lastDone=Date.now();last={...m,t:Date.now()};
   if(m.pieces.some(p=>p.id)&&frame&&frame.id==m.id)keepSnap(m.id,frame.still);
@@ -192,7 +189,6 @@ $('yes').onclick=$('dyes').onclick=()=>{const id=sug.cands[ci].id;W.postMessage(
 $('x').onclick=()=>{skip.add(sug.cands[ci].id);close()};
 $('scan').onclick=()=>setMode('scan');$('solve').onclick=()=>{skip.clear();setMode('solve');if($('count').textContent[0]=='0')say('Scan some loose pieces first')};
 $('go').onclick=camera;
-$('ex').onclick=()=>$('exp').hidden=false;$('ex0').onclick=()=>$('exp').hidden=true;$('ex1').onclick=$('ex2').onclick=e=>{$('exp').hidden=true;W.postMessage({type:'export',photos:e.target.id=='ex2'})};
 $('more').onclick=()=>$('ask').hidden=false;$('keep').onclick=()=>$('ask').hidden=true;
 $('wipe').onclick=()=>{W.postMessage({type:'clear'});prune([]);last=null;shown=null;skip.clear();$('ask').hidden=true;if(sug)close();setMode('scan');draw()};
 over.onclick=e=>{if(mode!='solve')return;const f=live?{width:Math.round(v.videoWidth*Math.min(1,LIVE/Math.max(v.videoWidth,v.videoHeight))),height:Math.round(v.videoHeight*Math.min(1,LIVE/Math.max(v.videoWidth,v.videoHeight)))}:shown;if(!f||!f.width)return;
@@ -216,6 +212,12 @@ function pane(id,btn,l,im,f,unit,shape){const c=$(id),x=c.getContext('2d'),r=Mat
 const detail=()=>{$('detail').hidden=false;panes()};
 $('z1').onclick=$('z2').onclick=detail;$('dx').onclick=()=>$('detail').hidden=true;
 $('s1').onclick=()=>{lev[1]=(lev[1]+1)%3;panes()};$('s2').onclick=()=>{lev[0]=(lev[0]+1)%3;panes()};
+// ---- export: a file on this device, nothing is sent ----
+$('ex').onclick=()=>$('exp').hidden=false;$('ex0').onclick=()=>$('exp').hidden=true;$('ex1').onclick=$('ex2').onclick=e=>{$('exp').hidden=true;W.postMessage({type:'export',photos:e.target.id=='ex2'})};
+W.addEventListener('message',e=>{const m=e.data;if('count' in m)$('ex').hidden=!m.count;
+  if(m.type=='export'){const ver=$('about').querySelector('a+a'),round=(k,x)=>typeof x=='number'&&x%1?Math.round(x*1e4)/1e4:x;
+    const out={app:'puzzle-finder',format:1,version:ver&&ver.textContent,exported:new Date().toISOString(),...m.data,photos:m.photos?Object.fromEntries(snaps):null};
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,round)],{type:'application/json'}));a.download='puzzle-scan-'+out.exported.slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}});
 // ---- map ----
 const Z={on:false,x:0,y:0,k:1,box:null,map:null},zc=$('zc'),zx=zc.getContext('2d');
 function sizeMap(){const r=Math.min(3,devicePixelRatio||1);zc.width=zc.clientWidth*r;zc.height=zc.clientHeight*r}
