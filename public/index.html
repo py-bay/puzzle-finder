@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Puzzle finder</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Outfit;src:url(outfit.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--oak:#c07a2c;--deep:#5b3310;--card:#fff;--ink:#23170c;--go:#0b8f5a;--hit:#ff2d6f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#2a1808;color:#fff;font:17px/1.4 Outfit,system-ui,sans-serif;overflow:hidden;position:fixed;inset:0;-webkit-user-select:none;user-select:none}
+button,label.b{font:inherit;font-weight:500;border:0;border-radius:14px;min-height:52px;padding:0 20px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+video,#over{position:absolute;inset:0;width:100%;height:100%}
+video{object-fit:cover}
+#top{position:absolute;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+#top>*{pointer-events:auto}
+#count{background:var(--card);color:var(--ink);border-radius:14px;padding:8px 14px;font-weight:700}
+#more{background:#0009;color:#fff;min-height:44px;padding:0 14px;font-size:15px}
+#aim{position:absolute;left:50%;top:50%;width:min(38vw,190px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:22px;box-shadow:0 0 0 2px #0006;pointer-events:none}
+#bottom{position:absolute;left:0;right:0;bottom:0;padding:12px 12px 20px;display:grid;gap:10px;max-width:560px;margin:auto}
+#hint{justify-self:center;background:#000b;border-radius:14px;padding:9px 16px;text-align:center;font-size:17px}
+#hint:empty{visibility:hidden}
+#mode{display:grid;grid-template-columns:1fr 1fr;background:#000b;border-radius:18px;padding:5px}
+#mode button{background:none;color:#fff;font-size:19px;min-height:56px}
+#mode button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:700}
+#snapb{background:var(--card);color:var(--ink);font-weight:700}
+#card{background:var(--card);color:var(--ink);border-radius:20px;padding:12px;display:grid;gap:10px}
+#card h2{margin:0;font-size:20px;line-height:1.15}
+#pics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+figure{margin:0}figure canvas{width:100%;aspect-ratio:1;border-radius:12px;display:block;background:var(--oak)}
+figcaption{font-size:15px;padding-top:4px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#no{background:#ecdfcf;color:var(--ink)}#yes{background:var(--go);color:#fff;font-weight:700}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#x{background:none;color:var(--ink);min-height:44px;padding:0 8px;font-size:15px}
+#start,#ask{position:absolute;inset:0;display:grid;align-content:end;gap:14px;padding:24px 20px 32px;background:var(--oak)}
+#start svg{position:absolute;inset:0 0 auto 0;width:100%;height:58%}
+#start>div{position:relative;max-width:520px;width:100%;margin:auto;display:grid;gap:12px}
+h1{font-size:44px;line-height:1.02;margin:0;font-weight:700}
+#start p{margin:0;font-size:18px}
+#go{background:var(--card);color:var(--ink);font-weight:700;font-size:20px;min-height:62px}
+label.b{background:var(--deep);color:#fff}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+#ask{background:#000a;place-content:center;padding:24px}
+#ask div{background:var(--card);color:var(--ink);padding:18px;border-radius:20px;max-width:360px;display:grid;gap:12px}
+#ask button{background:#ecdfcf;color:var(--ink)}#ask #wipe{background:#b3261e;color:#fff}
+</style></head><body>
+<video id="v" playsinline muted hidden></video>
+<canvas id="over"></canvas>
+<div id="aim" hidden></div>
+<div id="top" hidden><span id="count">0 pieces</span><button id="more">Start over</button></div>
+<div id="bottom" hidden>
+  <div id="hint" role="status"></div>
+  <div id="card" hidden>
+    <div class="head"><h2 id="title"></h2><button id="x">Close</button></div>
+    <div id="pics"><figure><canvas id="c1" width="420" height="420"></canvas><figcaption>Goes here</figcaption></figure>
+    <figure><canvas id="c2" width="420" height="420"></canvas><figcaption>Lies here</figcaption></figure></div>
+    <div class="row"><button id="no">Try next piece</button><button id="yes">It fits</button></div>
+  </div>
+  <label class="b" for="file" id="snapb" hidden>Take or choose photo</label>
+  <div id="mode"><button id="scan" aria-pressed="true">Scan pieces</button><button id="solve" aria-pressed="false">Find a match</button></div>
+</div>
+<div id="start">
+  <svg viewBox="0 0 400 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><path id="pc" d="M0 0H34C40 0 30-22 50-22S60 0 66 0H100V34C100 40 78 30 78 50S100 60 100 66V100H66C60 100 70 122 50 122S40 100 34 100H0V66C0 60 22 70 22 50S0 40 0 34Z"/></defs>
+  <g fill="#a86521"><rect y="0" width="400" height="70"/><rect y="150" width="400" height="90"/><rect y="330" width="400" height="60"/></g>
+  <g fill="#3d2109" opacity=".45" transform="translate(5 8)"><use href="#pc" transform="translate(40 60) rotate(-14)"/><use href="#pc" transform="translate(250 40) rotate(24) scale(.9)"/><use href="#pc" transform="translate(165 215) rotate(8) scale(1.15)"/><use href="#pc" transform="translate(20 290) rotate(32) scale(.8)"/><use href="#pc" transform="translate(330 250) rotate(-20) scale(.95)"/></g>
+  <g fill="#fff"><use href="#pc" transform="translate(40 60) rotate(-14)"/><use href="#pc" transform="translate(250 40) rotate(24) scale(.9)"/><use href="#pc" transform="translate(20 290) rotate(32) scale(.8)"/><use href="#pc" transform="translate(330 250) rotate(-20) scale(.95)"/></g>
+  <use href="#pc" fill="#ff2d6f" transform="translate(165 215) rotate(8) scale(1.15)"/></svg>
+  <div><h1>Puzzle finder</h1><p>Scan the loose pieces, then point at the gap. It matches them by shape.</p>
+  <button id="go">Start camera</button><label class="b" for="file" id="alt">Use photos instead</label></div>
+</div>
+<div id="ask" hidden><div><strong>Forget all scanned pieces?</strong><button id="wipe">Forget them</button><button id="keep">Keep them</button></div></div>
+<input id="file" type="file" accept="image/*" multiple>
+<script>
+{
+const $=i=>document.getElementById(i),v=$('v'),over=$('over'),ox=over.getContext('2d');
+const W=new Worker('worker.js'),cap=document.createElement('canvas'),cx=cap.getContext('2d',{willReadFrequently:true});
+let mode='scan',live=false,busy=false,fid=Date.now(),last=null,frame=null,tap=null,sug=null,ci=0,lastSent=0,lastDone=0,queue=[],shown=null,note='',noteT=0;
+const skip=new Set(),snaps=new Map();
+// snapshots of the table, kept between visits
+let db=null;try{const q=indexedDB.open('puzzle-snaps',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>{db=q.result;const c=db.transaction('s').objectStore('s').openCursor();c.onsuccess=()=>{const r=c.result;if(r){if(!snaps.has(r.key))snaps.set(r.key,r.value);r.continue()}}}}catch(e){}
+const store=f=>{if(db)try{f(db.transaction('s','readwrite').objectStore('s'))}catch(e){}};
+function keepSnap(id,src){const k=1000/Math.max(src.width,src.height),c=document.createElement('canvas');c.width=src.width*k;c.height=src.height*k;c.getContext('2d').drawImage(src,0,0,c.width,c.height);const u=c.toDataURL('image/jpeg',.7);snaps.set(id,u);store(s=>s.put(u,id))}
+function prune(used){const u=new Set(used);for(const k of [...snaps.keys()])if(!u.has(k)&&(!frame||k!==frame.id)){snaps.delete(k);store(s=>s.delete(k))}}
+const hint=t=>{if(Date.now()>noteT)$('hint').textContent=t};
+const say=(t,ms=3500)=>{$('hint').textContent=t;noteT=Date.now()+ms};
+const count=n=>$('count').textContent=n+(n==1?' piece':' pieces');
+function setMode(m){mode=m;$('scan').setAttribute('aria-pressed',m=='scan');$('solve').setAttribute('aria-pressed',m=='solve');$('aim').hidden=!(live&&m=='solve'&&!sug);noteT=0;tap=null;idle()}
+function idle(){hint(mode=='scan'?(live?'Move slowly over the loose pieces':'Add photos of the loose pieces'):(live?'Point at a corner of the gap, with some loose pieces in view':'Add a photo of the gap, with some loose pieces in view'))}
+function enter(){$('start').hidden=true;$('top').hidden=$('bottom').hidden=false;size();idle()}
+async function camera(){
+  const b=$('go');b.disabled=true;b.textContent='Opening camera…';
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:15}}});
+    v.srcObject=st;await v.play();try{await st.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
+    live=true;v.hidden=false;enter();$('snapb').hidden=true;requestAnimationFrame(loop);
+    st.getVideoTracks()[0].onended=()=>{live=false;v.hidden=true;$('aim').hidden=true;$('snapb').hidden=false;idle()};
+  }catch(e){enter();$('snapb').hidden=false;say(e&&e.name=='NotAllowedError'?'Camera is blocked here. Use photos, or open this page in Chrome.':'No camera available here. Use photos instead.',7000)}
+  b.disabled=false;b.textContent='Start camera';
+}
+// only send frames taken while the phone is steady
+const tiny=document.createElement('canvas');tiny.width=64;tiny.height=48;const tx=tiny.getContext('2d',{willReadFrequently:true});let prev=null,calm=0,lastLoop=0;
+function loop(t){if(!live)return;requestAnimationFrame(loop);if(t-lastLoop<90||!v.videoWidth)return;lastLoop=t;
+  if(document.hidden)return;tx.drawImage(v,0,0,64,48);const d=tx.getImageData(0,0,64,48).data,g=new Uint8Array(3072);let s=0;for(let i=0;i<3072;i++){g[i]=d[4*i+2];if(prev)s+=Math.abs(g[i]-prev[i])}
+  const mv=prev?s/3072:99;prev=g;calm=mv<5?calm+1:0;
+  if(busy)return;const wait=Date.now()-lastDone;
+  if(wait<150)return;if(calm<2&&wait<2500){if(wait>1200)hint('Hold still for a moment');return}
+  grab(v,v.videoWidth,v.videoHeight,false);
+}
+function grab(src,w,h,photo){const k=Math.min(1,2212/Math.max(w,h));cap.width=Math.round(w*k);cap.height=Math.round(h*k);cx.drawImage(src,0,0,cap.width,cap.height);
+  const im=cx.getImageData(0,0,cap.width,cap.height),still=document.createElement('canvas');still.width=cap.width;still.height=cap.height;still.getContext('2d').drawImage(cap,0,0);
+  frame={id:++fid,still,photo};busy=true;
+  W.postMessage({type:'frame',id:fid,w:cap.width,h:cap.height,buf:im.data.buffer,photo,learn:true,solve:mode=='solve'&&(!sug||!!tap),tap},[im.data.buffer]);
+  if(photo){shown=still;hint('Looking…')}else if(tap)say('Looking at that spot…',8000);tap=null;draw()}
+// screen <-> frame
+function view(w,h){const cw=over.clientWidth,ch=over.clientHeight,k=live?Math.max(cw/w,ch/h):Math.min(cw/w,ch/h),y=live?(ch-h*k)/2:Math.min((ch-h*k)/2,70);return {k,x:(cw-w*k)/2,y:Math.max(live?-1e9:0,y)}}
+function size(){const r=Math.min(3,devicePixelRatio||1);over.width=over.clientWidth*r;over.height=over.clientHeight*r;draw()}
+function path(c,p){c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath()}
+function draw(){const r=over.width/(over.clientWidth||1);ox.setTransform(1,0,0,1,0,0);ox.clearRect(0,0,over.width,over.height);
+  if(!live&&shown){const q=view(shown.width,shown.height);ox.setTransform(r*q.k,0,0,r*q.k,r*q.x,r*q.y);ox.drawImage(shown,0,0)}
+  if(!last)return;if(live&&Date.now()-last.t>1800)return;if(!live&&frame&&last.id!=frame.id)return;
+  const q=view(last.w,last.h);ox.setTransform(r*q.k,0,0,r*q.k,r*q.x,r*q.y);ox.lineJoin='round';const want=sug&&sug.cands[ci].id;
+  for(const p of last.pieces){const hit=want&&p.id==want;path(ox,p.px);ox.lineWidth=(hit?6:2.5)/q.k;ox.strokeStyle=hit?'#ff2d6f':p.ok?'#19d98b':'#ffd23f';if(hit){ox.fillStyle='#ff2d6fa0';ox.fill()}ox.stroke();
+    if(hit){ox.beginPath();ox.arc(p.x,p.y,last.unit*1.3,0,7);ox.stroke()}}
+  if(sug&&sug.fid==last.id){path(ox,sug.cands[ci].outline);ox.fillStyle='#ff2d6f80';ox.fill();ox.strokeStyle='#ff2d6f';ox.lineWidth=3/q.k;ox.stroke()}
+}
+setInterval(()=>live&&draw(),400);
+W.onmessage=e=>{const m=e.data;if('count' in m)count(m.count);
+  if(m.type=='removed'){undo=m.piece;return}
+  if(m.type!='frame')return;
+  busy=false;lastDone=Date.now();last={...m,t:Date.now()};
+  if(m.pieces.some(p=>p.id)&&frame&&frame.id==m.id)keepSnap(m.id,frame.still);
+  prune(m.snaps);
+  if(m.error)say('That picture could not be read. Try again.');
+  else if(!m.enough)hint(mode=='scan'?'Need at least 5 separate pieces in view, on the wood':'Keep at least 5 loose pieces in view as well');
+  else if(mode=='scan'){const nw=m.pieces.filter(p=>!p.ok).length;hint(nw?'Hold on, learning '+nw+' new…':m.pieces.length+' pieces recognised. Move on.')}
+  else if(m.spots){
+    let s=m.spots.filter(s=>s.cands.length);
+    if(!m.tap)s=s.filter(s=>!skip.has(s.cands[0].id));
+    const pick=s.find(q=>q.strong)||((m.tap||frame.photo)?s[0]:null);
+    if(pick&&(!sug||m.tap))show(pick,m);
+    else if(!sug){if(m.tap)say('Nothing scanned fits there. Scan more pieces or try another corner.');else hint(m.spots.length?'No sure match here. Tap a spot to see the best guess.':'No match here yet. Try another corner, or scan more pieces.')}
+  }
+  if(sug&&live){const f=m.pieces.find(p=>p.id==sug.cands[ci].id);if(f&&m.id!=sug.fid){say('There it is! The pink piece.',2500);navigator.vibrate&&navigator.vibrate(120)}}
+  draw();next();
+};
+function show(s,m){sug={...s,fid:m.id,still:frame.still,unit:m.unit};ci=0;$('card').hidden=false;$('aim').hidden=true;$('snapb').hidden=true;$('mode').hidden=true;card()}
+function card(){const c=sug.cands[ci];$('title').textContent=ci==0&&sug.strong?'Strong match':sug.two?'Worth a try':'Only a guess, one edge';
+  $('no').textContent=ci<sug.cands.length-1?'Try next piece':'None fit';
+  const a=$('c1').getContext('2d');let x=0,y=0;c.outline.forEach(p=>{x+=p[0];y+=p[1]});x/=c.outline.length;y/=c.outline.length;
+  const R=sug.unit*1.35,k=420/(2*R);a.setTransform(1,0,0,1,0,0);a.fillStyle='#c07a2c';a.fillRect(0,0,420,420);a.setTransform(k,0,0,k,-(x-R)*k,-(y-R)*k);a.drawImage(sug.still,0,0);path(a,c.outline);a.fillStyle='#ff2d6f99';a.fill();a.strokeStyle='#ff2d6f';a.lineWidth=4/k;a.stroke();
+  const b=$('c2').getContext('2d'),me=ci,mine=sug;b.setTransform(1,0,0,1,0,0);b.fillStyle='#c07a2c';b.fillRect(0,0,420,420);const u=snaps.get(c.at.snap);
+  if(u){const im=new Image;im.onload=()=>{if(sug!==mine||ci!==me)return;const X=c.at.x*im.width,Y=c.at.y*im.height,h=Math.min(im.width,im.height)*.3,z=420/(2*h),l=Math.max(0,Math.min(im.width-2*h,X-h)),t=Math.max(0,Math.min(im.height-2*h,Y-h));b.setTransform(z,0,0,z,-l*z,-t*z);b.drawImage(im,0,0);b.strokeStyle='#ff2d6f';b.lineWidth=7/z;b.beginPath();b.arc(X,Y,Math.max(20,im.width*mine.unit/mine.still.width*.95),0,7);b.stroke()};im.src=u}
+  if(live)say('Now move over the loose pieces, it lights up pink',5000);else say('',10);draw()}
+function close(){sug=null;$('card').hidden=true;$('mode').hidden=false;$('snapb').hidden=live;noteT=0;setMode(mode)}
+let undo=null;
+$('no').onclick=()=>{skip.add(sug.cands[ci].id);if(ci<sug.cands.length-1){ci++;card()}else{close();say('Okay. Try another corner.')}};
+$('yes').onclick=()=>{const id=sug.cands[ci].id;W.postMessage({type:'remove',id});close();draw();const h=$('hint');say('Nice! Piece ticked off. ',6000);const b=document.createElement('button');b.textContent='Undo';b.style.cssText='min-height:44px;padding:0 14px;margin-left:8px;background:#fff;color:#23170c';b.onclick=()=>{if(undo)W.postMessage({type:'restore',piece:undo});undo=null;noteT=0;idle()};h.append(b)};
+$('x').onclick=()=>{skip.add(sug.cands[ci].id);close()};
+$('scan').onclick=()=>setMode('scan');$('solve').onclick=()=>{skip.clear();setMode('solve');if($('count').textContent[0]=='0')say('Scan some loose pieces first')};
+$('go').onclick=camera;
+$('more').onclick=()=>$('ask').hidden=false;$('keep').onclick=()=>$('ask').hidden=true;
+$('wipe').onclick=()=>{W.postMessage({type:'clear'});prune([]);last=null;shown=null;skip.clear();$('ask').hidden=true;if(sug)close();setMode('scan');draw()};
+over.onclick=e=>{if(mode!='solve')return;const f=live?{width:Math.round(v.videoWidth*Math.min(1,2212/Math.max(v.videoWidth,v.videoHeight))),height:Math.round(v.videoHeight*Math.min(1,2212/Math.max(v.videoWidth,v.videoHeight)))}:shown;if(!f||!f.width)return;
+  const q=view(f.width,f.height),r=over.getBoundingClientRect();tap=[(e.clientX-r.left-q.x)/q.k,(e.clientY-r.top-q.y)/q.k];
+  if(!live&&!busy)grab(shown,shown.width,shown.height,true);else say('Looking at that spot…',8000)};
+async function next(){if(busy||!queue.length)return;const f=queue.shift();busy=true;try{const b=await createImageBitmap(f);busy=false;grab(b,b.width,b.height,true)}catch(e){busy=false;say('That file is not a readable photo.');next()}}
+$('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;if(sug)close();live=false;v.hidden=true;$('aim').hidden=true;if(v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null}enter();$('snapb').hidden=false;queue.push(...fs);next()};
+addEventListener('resize',size);W.postMessage({type:'hello'});size();
+}
+</script></body></html>

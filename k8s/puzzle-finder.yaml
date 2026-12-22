@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: puzzle-finder
+  labels: { app: puzzle-finder }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: puzzle-finder }
+  template:
+    metadata:
+      labels: { app: puzzle-finder }
+    spec:
+      automountServiceAccountToken: false
+      # imagePullSecrets: [{ name: ghcr }]   # needed while the image is private
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: web
+          image: ghcr.io/py-bay/puzzle-finder:latest
+          imagePullPolicy: Always
+          ports: [{ name: http, containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /healthz, port: http } }
+          livenessProbe: { httpGet: { path: /healthz, port: http } }
+          resources:
+            requests: { cpu: 5m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: puzzle-finder
+spec:
+  selector: { app: puzzle-finder }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+# HTTPS is required: browsers only allow the camera on secure pages.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: puzzle-finder
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt   # change to your issuer
+spec:
+  ingressClassName: nginx   # change to your ingress class
+  tls:
+    - hosts: [puzzle.example.com]   # change
+      secretName: puzzle-finder-tls
+  rules:
+    - host: puzzle.example.com   # change
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: puzzle-finder, port: { name: http } } }
