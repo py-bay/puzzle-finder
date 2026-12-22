@@ -35,9 +35,11 @@ figcaption{font-size:15px;padding-top:4px}
 #x{background:none;color:var(--ink);min-height:44px;padding:0 8px;font-size:15px}
 #start,#ask{position:absolute;inset:0;display:grid;align-content:end;gap:14px;padding:24px 20px 32px;background:var(--oak)}
 #start svg{position:absolute;inset:0 0 auto 0;width:100%;height:58%}
+@media(max-height:640px){#start svg{height:36%}}
 #start>div{position:relative;max-width:520px;width:100%;margin:auto;display:grid;gap:12px}
 h1{font-size:44px;line-height:1.02;margin:0;font-weight:700}
 #start p{margin:0;font-size:18px}
+#about{display:flex;justify-content:center;gap:20px}#start #about{font-size:15px}#about a{color:#fff;padding:10px 0}
 #go{background:var(--card);color:var(--ink);font-weight:700;font-size:20px;min-height:62px}
 label.b{background:var(--deep);color:#fff}
 #file{position:absolute;opacity:0;width:1px;height:1px}
@@ -84,7 +86,8 @@ figure button::after{content:"";position:absolute;right:8px;bottom:8px;width:34p
   <g fill="#fff"><use href="#pc" transform="translate(40 60) rotate(-14)"/><use href="#pc" transform="translate(250 40) rotate(24) scale(.9)"/><use href="#pc" transform="translate(20 290) rotate(32) scale(.8)"/><use href="#pc" transform="translate(330 250) rotate(-20) scale(.95)"/></g>
   <use href="#pc" fill="#ff2d6f" transform="translate(165 215) rotate(8) scale(1.15)"/></svg>
   <div><h1>Puzzle finder</h1><p>Scan the loose pieces, then point at the gap. It matches them by shape.</p>
-  <button id="go">Start camera</button><label class="b" for="file" id="alt">Use photos instead</label></div>
+  <button id="go">Start camera</button><label class="b" for="file" id="alt">Use photos instead</label>
+  <p id="about"><a href="https://github.com/py-bay/puzzle-finder" target="_blank" rel="noopener">Project on GitHub</a><!--version--></p></div>
 </div>
 <div id="detail" class="over" hidden>
   <div class="head"><h2 id="dt"></h2><button id="dm" class="b2">Map</button><button id="dx" class="b2">Close</button></div>

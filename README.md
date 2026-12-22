@@ -70,6 +70,7 @@ Open http://localhost:8080. The camera only works on `localhost` or over HTTPS.
 
 Every push to `main` builds `ghcr.io/py-bay/puzzle-finder:latest` and `:sha-<commit>` for
 amd64 and arm64. Tags such as `v1.0.0` also get a version tag.
+The start page links to this project and shows the deployed `sha-<commit>`.
 
 ## Kubernetes
 
