@@ -30,8 +30,19 @@ Open **[puzzle.pybay.de](https://puzzle.pybay.de)** on your phone. It is free, w
 - **Already joined two, three or four pieces?** Scan them as they are. They are
   matched as one big piece.
 
-Made for light, plain pieces on a wooden table. Other colours are untested. On the
-one puzzle it was built for, I'd estimate that more than 95 % of the suggestions fitted.
+> [!CAUTION]
+> **Limitations**
+>
+> This was built for one puzzle: light, plain pieces on a wooden table. There, with
+> more than 200 loose pieces scanned, I'd estimate that more than 95 % of the
+> suggestions fitted. Beyond that:
+>
+> - **Colours:** Green, red, yellow or black pieces, and white or grey tables, will
+>   probably not work. Pieces with a colourful picture on them are untested.
+> - **Shapes:** It expects classic pieces with four corners, tabs and sockets, all about
+>   the same size. Random cut, figure-shaped and 3D puzzles are not supported.
+>
+> It does what I needed, so I'm not planning to extend it for now.
 
 ## How it works
 
