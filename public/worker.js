@@ -1,6 +1,6 @@
 // Runs the vision core off the main thread and owns the piece library.
 importScripts('core.js');
-let board=null,lib=[],next=1,db=null,dirty=false,busy=false;
+let table=null,looks=0,board=null,lib=[],next=1,db=null,dirty=false,busy=false;
 const open=()=>new Promise(r=>{try{const q=indexedDB.open('puzzle-finder',1);q.onupgradeneeded=()=>{q.result.createObjectStore('kv')};q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
 const get=k=>new Promise(r=>{if(!db)return r();const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()});
 const put=(k,v)=>{if(db)try{db.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch(e){}};
@@ -27,11 +27,12 @@ onmessage=async e=>{await ready;const m=e.data;
   if(m.type=='hello')return postMessage({type:'hello',...stats()});
   if(m.type=='export')return postMessage({type:'export',photos:m.photos,data:{next,board,lib:lib.map(strip)}});
   if(m.type=='map')return postMessage({type:'map',board,pieces:lib.filter(p=>p.map&&known(p)).map(p=>({id:p.id,...p.map}))});
-  if(m.type=='clear'){lib=[];board=null;save();return postMessage({type:'stats',...stats()})}
+  if(m.type=='clear'){table=null;lib=[];board=null;save();return postMessage({type:'stats',...stats()})}
   if(m.type=='remove'){const p=lib.find(p=>p.id==m.id);lib=lib.filter(p=>p.id!=m.id);save();return postMessage({type:'removed',piece:p&&strip(p),...stats()})}
   if(m.type=='restore'){lib.push(m.piece);save();return postMessage({type:'stats',...stats()})}
   if(m.type=='frame'){try{
-    const t0=performance.now(),a=PZ.analyse({w:m.w,h:m.h,data:new Uint8ClampedArray(m.buf)},lib.filter(known)),n=a.singles,enough=n>=5||a.known>1;
+    const t0=performance.now(),a=PZ.analyse({w:m.w,h:m.h,data:new Uint8ClampedArray(m.buf)},lib.filter(known),{quick:!m.photo,table:m.photo||++looks%25==0?null:table}),n=a.singles,enough=a.d.pieces.length>=5||a.known>1;
+    table=a.singles>2?a.d.table:null; // same table in the next picture: saves looking for it (done afresh every 25th)
     const pieces=enough?learn(a.shapes,m):a.shapes.map(s=>({id:0,ok:false,px:s.px,x:s.cx,y:s.cy}));
     let spots=null;const use=lib.filter(known);
     if(m.solve&&enough&&use.length){const o=m.tap?{tap:m.tap}:m.photo?{}:{around:[m.w/2,m.h/2],max:10};
