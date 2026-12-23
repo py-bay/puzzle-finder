@@ -1,11 +1,6 @@
 // Puzzle vision core: runs in the browser and in Node (tests).
 (function(root){
 const hyp=Math.hypot;
-function blueRed(img){ // img:{w,h,data RGBA}
-  const n=img.w*img.h,B=new Float32Array(n),R=new Float32Array(n),d=img.data;
-  for(let i=0;i<n;i++){R[i]=d[4*i];B[i]=d[4*i+2];}
-  return {w:img.w,h:img.h,B:blur(B,img.w,img.h),R:blur(R,img.w,img.h)};
-}
 function blur(a,w,h){ // 3x3 binomial
   const t=new Float32Array(a.length),o=new Float32Array(a.length);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;t[i]=(a[x?i-1:i]+2*a[i]+a[x<w-1?i+1:i])/4;}
@@ -63,7 +58,7 @@ function corners(c){
     for(let i=0;i<4;i++){const p=P[i],r=P[(i+1)%4],o=P[(i+3)%4];const u=[r[0]-p[0],r[1]-p[1]],v=[o[0]-p[0],o[1]-p[1]],lu=hyp(...u),lv=hyp(...v);
       L.push(lu/side);const co=(u[0]*v[0]+u[1]*v[1])/lu/lv;if(Math.abs(co)>.4)bad=1;s+=co*co*4;s+=(1.55-ang[q[i]])**2*.35;
       const gap=((q[(i+1)%4]-q[i]+n)%n)/n;if(gap<.12||gap>.42)bad=1;}
-    if(bad)continue;for(const l of L){if(l<.65||l>1.4)bad=1}if(bad)continue;
+    if(bad)continue;for(const l of L){if(l<.6||l>1.65)bad=1}if(bad)continue;
     s+=((L[0]-L[2])**2+(L[1]-L[3])**2)*6;
     const qa=Math.abs(area(P))/A;s+=(qa-1)**2*4;
     if(best&&s>best.s)continue;
@@ -78,10 +73,12 @@ function sideInfo(pts){ // type and tab centre
   for(const p of pts){const h=(p[0]-a[0])*uy-(p[1]-a[1])*ux;if(h>mx)mx=h;if(h<mi)mi=h}
   return {len:L,type:mx>.13*L&&mx>-mi?1:mi<-.13*L?-1:0};
 }
+// usual size of a single piece
+function usual(list,n){let a=list.filter(c=>!c.edge&&c.a<n*.03&&c.a>n*.0008).map(c=>c.a).sort((a,b)=>a-b);a=a.filter(v=>v>.25*a[a.length*.75|0]);return a.length>3?a[a.length*.4|0]:0}
 // Pull apart pieces that only touch: erode, label, grow back
 function split(first,mask,w,h,n){
   const lab=first.lab,out=[];let next=1e6;
-  const sz=first.list.filter(c=>!c.edge&&c.a<n*.012&&c.a>n*.0008).map(c=>c.a),typ=sz.length>4?med(sz):n*.003;
+  const typ=usual(first.list,n)||n*.003;
   for(const c of first.list){
     if(c.a<1.5*typ||c.a>n*.25){out.push(c);continue}
     const r=Math.max(2,Math.round(Math.sqrt(typ)*.055)),W=c.x1-c.x0+3,H=c.y1-c.y0+3,X=c.x0-1,Y=c.y0-1;
@@ -115,7 +112,8 @@ function rectifier(tx,ty,w,h,f){
   const e2=[n[1]*e1[2]-n[2]*e1[1],n[2]*e1[0]-n[0]*e1[2],n[0]*e1[1]-n[1]*e1[0]];
   return p=>{const x=p[0]-cx,y=p[1]-cy,k=f/(n[0]*x+n[1]*y+n[2]*f);return [k*(e1[0]*x+e1[1]*y+e1[2]*f),k*(e2[0]*x+e2[1]*y+e2[2]*f)]};
 }
-function calibrate(pieces,w,h){
+function calibrate(pieces,w,h,prior=0){
+  const few=Math.max(1,Math.min(10,(20/Math.max(1,pieces.length))**2)); // few pieces say little about the angle: stay closer to straight down
   const f=.751*Math.max(w,h),Q=pieces.map(p=>p.q.map(i=>p.out[i]));
   const cost=(a,b,full)=>{const R=rectifier(a,b,w,h,f),A=[],E=[];let c=0;
     for(const q0 of Q){const q=q0.map(R),d=i=>hyp(q[(i+1)%4][0]-q[i][0],q[(i+1)%4][1]-q[i][1]);
@@ -124,7 +122,7 @@ function calibrate(pieces,w,h){
       const U=[a2[0]-a0[0],a2[1]-a0[1]],V=[b3[0]-b1[0],b3[1]-b1[1]];c+=Math.min(.02,((U[0]*V[0]+U[1]*V[1])/hyp(...U)/hyp(...V))**2)}
     const ma=med(A),me=med(E);let s=c*2;for(const x of A)s+=Math.min(.03,(x-ma)**2);for(const x of E)s+=Math.min(.02,(x-me)**2);
     if(full)return Math.exp(ma/2);
-    return s+.03*(a*a+b*b)};
+    return s+(prior||.03*few)*(a*a+b*b)};
   let a=0,b=0;if(Q.length>=5){let best=cost(0,0);for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){const c=cost(i*.1,j*.1);if(c<best){best=c;a=i*.1;b=j*.1}}
     for(let st=.05;st>.002;st/=2)for(let g=1;g;){g=0;for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){const c=cost(a+x*st,b+y*st);if(c<best){best=c;a+=x*st;b+=y*st;g=1}}}}
   const unit=Q.length?cost(a,b,1):null,R=rectifier(a,b,w,h,f);
@@ -177,7 +175,7 @@ function pinches(c,closed,step){ // c evenly spaced by step (piece units)
 function gapEdges(d,cal){
   const {w,h,lab,f}=d,T=localT(d),ids=new Set(d.regions.map(r=>r.id)),step=.02,res=[];
   if(!ids.size)return res;
-  const loops=contours((x,y)=>{const i=y*w+x;if(lab[i]&&!ids.has(lab[i]))return -1;return f.B[i]>f.R[i]*.5?f.B[i]-T(x,y):-1},0,0,w-1,h-1);
+  const loops=contours((x,y)=>{const i=y*w+x;if(lab[i]&&!ids.has(lab[i]))return -1;return f.B[i]-T(x,y)},0,0,w-1,h-1);
   for(const l of loops){ if(l.length<cal.unit*2)continue;
     // cut where the outline runs along the photo border
     const inb=p=>p[0]<4||p[1]<4||p[0]>w-5||p[1]>h-5;let runs=[];const st=l.findIndex(inb);
@@ -247,13 +245,22 @@ function unmapper(cal,w,h){ // numeric inverse of cal.map
   return q=>{let p=[w/2,h/2];for(let i=0;i<5;i++){const [a,A,C,B,D]=J(p),dx=q[0]-a[0],dy=q[1]-a[1],t=A*D-B*C;p=[p[0]+(D*dx-B*dy)/t,p[1]+(A*dy-C*dx)/t]}return p}}
 // ---- one-call helpers used by the app ----
 // A piece only counts if wood surrounds it and its outline is clean
-function clean(d){const {w,h,lab}=d,rough=p=>{let L=0;const c=p.raw;for(let i=1;i<c.length;i++)L+=hyp(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]);return p.ro=L/Math.sqrt(p.area)};
+function clean(d){const {w,h,lab}=d,rough=p=>{let L=0;const c=p.raw;for(let i=1;i<c.length;i++)L+=hyp(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]);return p.ro=L/Math.sqrt(area(p.q.map(i=>p.out[i])))};
   const m=d.pieces.length?med(d.pieces.map(rough)):0;
-  d.pieces=d.pieces.filter(p=>{if(rough(p)>m*1.12)return false;let t=0;const n=p.out.length;for(let i=0;i<n;i++){const a=p.out[(i+n-2)%n],b=p.out[(i+2)%n],l=hyp(b[0]-a[0],b[1]-a[1])||1,x=Math.round(p.out[i][0]+(b[1]-a[1])/l*4),y=Math.round(p.out[i][1]-(b[0]-a[0])/l*4);if(x>=0&&y>=0&&x<w&&y<h){const v=lab[y*w+x];if(v&&v!=p.c.id)t++}}return t/n<.13});
+  d.pieces=d.pieces.filter(p=>{if(rough(p)>m*1.17)return false;let t=0;const n=p.out.length;for(let i=0;i<n;i++){const a=p.out[(i+n-2)%n],b=p.out[(i+2)%n],l=hyp(b[0]-a[0],b[1]-a[1])||1,x=Math.round(p.out[i][0]+(b[1]-a[1])/l*4),y=Math.round(p.out[i][1]-(b[0]-a[0])/l*4);if(x>=0&&y>=0&&x<w&&y<h){const v=lab[y*w+x];if(v&&v!=p.c.id)t++}}return t/n<.13});
   return d}
-function analyse(img,lib){const d=clean(detect(img));let cal=calibrate(d.pieces,d.w,d.h),sh=shapes(d,cal);const k=lib&&lib.length?recalibrate(d,cal,sh,lib):null;if(k){cal=k;sh=shapes(d,cal)}const g=joined(d,cal),gone=new Set(g.map(x=>x.c));sh=sh.filter(s=>!gone.has(d.pieces[s.i].c));g.forEach(x=>delete x.c);
+function analyse(img,lib,opt){const d=clean(detect(img,opt));let cal=calibrate(d.pieces,d.w,d.h),sh=shapes(d,cal);const k=lib&&lib.length?recalibrate(d,cal,sh,lib):null;if(k){cal=k;sh=shapes(d,cal)}else{const c=calibrateByFit(d,cal);if(c){cal=c;sh=shapes(d,cal)}}const g=joined(d,cal),gone=new Set(g.map(x=>x.c));sh=sh.filter(s=>!gone.has(d.pieces[s.i].c));g.forEach(x=>delete x.c);
   return {d,cal,shapes:sh.concat(g),singles:sh.length,known:k?k.known:0}}
-const CLOSE=.045,WAIST=.4;
+const CLOSE=.045,WAIST=.37;
+// Few pieces and nothing known yet: at the right camera angle several pieces fit the gap at once
+function calibrateByFit(d,first){
+  const n=d.pieces.length;if(n<5||n>11||!d.regions.length)return null;let best=null,top=0;
+  for(const c of [first,...[1,2,4].map(p=>calibrate(d.pieces,d.w,d.h,p))]){
+    const lib=shapes(d,c).concat(joined(d,c)).map((s,i)=>({...s,id:i})),fits=new Map();
+    for(const s of suggest(d,c,lib)){const q=s.cands[0];if(s.two&&q.score<Math.min(.012,fits.get(q.id)||1))fits.set(q.id,q.score)}
+    let v=0;for(const x of fits.values())v+=.015-x;if(fits.size>1&&v>top){top=v;best=c}}
+  return best;
+}
 // outline with thin dark seams filled in
 function closedOutline(d,c){
   const {w,h,lab,f:{B}}=d,R=Math.max(2,Math.round(Math.sqrt(c.a/2)*CLOSE)),dirs=[[1,0],[0,1],[1,1],[1,-1]];
@@ -279,9 +286,9 @@ function tabs(o,step,closed=true){
 }
 // Two to four pieces already put together: one outline with more than four edges
 function joined(d,cal){
-  const out=[];if(d.pieces.length<3||!cal.unit)return out;const one=med(d.pieces.map(p=>p.area)),n=d.w*d.h,step=.02;
-  for(const c of d.blobs){if(c.edge||c.a<1.55*one||c.a>4.6*one)continue;
-    const l=closedOutline(d,c);if(!l)continue;const A=area(l);if(A<1.55*one||A<c.a*.85)continue;
+  const out=[];if(d.pieces.length<3||!cal.unit)return out;const one=med(d.pieces.map(p=>area(p.q.map(i=>p.out[i])))),n=d.w*d.h,step=.02; // one: a piece without its tabs and sockets
+  for(const c of d.blobs){if(c.edge||c.a<1.45*one||c.a>4.8*one)continue;
+    const l=closedOutline(d,c);if(!l)continue;const A=area(l);if(A<1.45*one||A<c.a*.75)continue;
     const m=l.map(cal.map);let L=0;for(let i=0;i<m.length;i++){const q=m[(i+1)%m.length];L+=hyp(q[0]-m[i][0],q[1]-m[i][1])}
     const N=Math.round(L/step),o=resample(m,N),px=resample(l,240);
     // printed puzzle or other pieces right next to it: not a loose group
@@ -294,7 +301,7 @@ function joined(d,cal){
     waist=Math.sqrt(waist);if(waist<WAIST)continue;
     const turn=(q,e)=>{const u=o[(q-e+N)%N],v=o[q%N],w=o[(q+e)%N],x=[v[0]-u[0],v[1]-u[1]],y=[w[0]-v[0],w[1]-v[1]];return Math.atan2(x[0]*y[1]-x[1]*y[0],x[0]*y[0]+x[1]*y[1])};
 // 2 pieces have 6 edges, 3 have 8, 4 have 10 (8 as a square)
-    let k=f.length/2-1;if(f.length==8&&A/one>3.4)k=4;if(k!=2&&k!=3&&k!=4||Math.abs(A/one-k)>.75)continue;
+    let k=f.length/2-1;if(f.length==8&&A/one>3.4)k=4;if(k!=2&&k!=3&&k!=4||A/one-k<-.75||A/one-k>1)continue;
     // cut the outline into edges: at a corner, or half way where two pieces meet in a line
     const cut=f.map((g,i)=>{const h=f[(i+1)%f.length],a=g.i+g.k,len=((h.i-a)%N+N)%N,e=6;let b=a+(len>>1),m=.5;for(let q=a+e;q<=a+len-e;q++){const t=Math.abs(turn(q,4));if(t>m){m=t;b=q}}return b%N});
     const sides=f.map((_,i)=>{const a=cut[(i+f.length-1)%f.length],len=((cut[i]-a)%N+N)%N,P=[];for(let q=0;q<=len;q++)P.push(o[(a+q)%N]);return resample(P,60,false)});
@@ -373,12 +380,103 @@ function place(lib,seen,fresh){
   return {T,isl};
 }
 // Detect single pieces and big white regions
+// The finished puzzle should partly look like the loose pieces. If it does not, table and puzzle are probably mixed up
+function fair(f,d){
+  const P=[[],[],[]],o=[0,0,0],one=new Set(d.pieces.map(p=>p.c.id)),reg=new Set(d.regions.map(c=>c.id)),n=f.w*f.h;let all=0,like=0;if(!one.size||!reg.size)return 1;
+  for(let i=0;i<n;i+=5)if(one.has(d.lab[i])){look(f.data,4*i,o);for(let k=0;k<3;k++)P[k].push(o[k])}
+  const c=P.map(med);for(let i=0;i<n;i+=5)if(reg.has(d.lab[i])){look(f.data,4*i,o);all++;if(near(o,c)<1.2)like++}
+  return all*5>n*.1&&like<all*.1?.3:1;
+}
+// opt.table: colour of the table from the last picture, saves looking for it again. opt.quick: live picture
 function detect(img,opt={}){
-  const f=blueRed(img),{w,h,B,R}=f,n=w*h,mask=new Uint8Array(n);
-  for(let i=0;i<n;i++)mask[i]=B[i]>(opt.minB||75)&&B[i]>R[i]*(opt.ratio||.66)?1:0;
+  if(opt.table){const v=against(img,opt.table,opt.quick),d=v&&detectIn(v);if(d&&d.pieces.length>2){d.table=opt.table;return d}}
+  // try the most common colours as the table on a small copy, the one that shows most pieces wins
+  const z=smaller(img,Math.max(1,Math.round(Math.max(img.w,img.h)/800)));let best=null,m=-1;
+  for(const t of tables(z)){const v=against(z,t,true);if(!v)continue;const d=detectIn(v),q=d.pieces.length,k=q&&q+.5*Math.min(q,d.blobs.filter(c=>c.a>.6*med(d.pieces.map(p=>p.c.a))).length);if(k*fair(z,d)>m){m=k*fair(z,d);best=t}}
+  const v=best&&against(img,best,opt.quick),d=detectIn(v||{w:img.w,h:img.h,A:new Float32Array(img.w*img.h),B:new Float32Array(img.w*img.h)});d.table=m>2?best:null;return d;
+}
+function low3(a,o,n,e){for(let p=0;p<e;p++)o[p]=a[p];for(let p=n-e;p<n;p++)o[p]=a[p];
+  for(let p=e;p<n-e;p++){let v=a[p];const l=a[p-e],r=a[p+e];v=l<v?l:v;o[p]=r<v?r:v}}
+function high3(a,o,n,e){for(let p=0;p<e;p++)o[p]=a[p];for(let p=n-e;p<n;p++)o[p]=a[p];
+  for(let p=e;p<n-e;p++){let v=a[p];const l=a[p-e],r=a[p+e];v=l>v?l:v;o[p]=r>v?r:v}}
+// remove bright streaks thinner than about 2k pixels
+function opened(V,w,h,k){const n=w*h;let a=new Uint8Array(n),o=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=V[i];
+  const st=[];for(let d=1,left=k;left>0;d*=2){const e=Math.min(d,left);st.push(e,e*w);left-=e}
+  for(const f of [low3,high3])for(const e of st){f(a,o,n,e);const t=a;a=o;o=t}
+  return a}
+// ---- any colour: learn what the table looks like at every spot, then look for what differs ----
+// A colour as two hues (they hold in shadow) and a brightness. LOG and DIV: tables by the sum of red, green and blue
+const LOG=new Float32Array(766),DIV=new Float32Array(766);for(let i=0;i<766;i++){LOG[i]=60*Math.log(i+45);DIV[i]=300/(i+45)}
+const look=(d,i,o)=>{const r=d[i],g=d[i+1],b=d[i+2],s=r+g+b,k=DIV[s];o[0]=(r-b)*k;o[1]=(g-(r+b)/2)*k;o[2]=LOG[s]};
+const near=(a,b)=>hyp((a[0]-b[0])/22,(a[1]-b[1])/22,(a[2]-b[2])/45);
+// the most common colours of the picture: possible tables
+function tables(f){
+  const {w,h,data}=f,H=new Map(),o=[0,0,0],st=Math.max(2,Math.round(Math.max(w,h)/300));
+  for(let y=0;y<h;y+=st)for(let x=0;x<w;x+=st){look(data,4*(y*w+x),o);const k=Math.round(o[0]/12)*1e6+Math.round(o[1]/12)*1e3+Math.round(o[2]/18);let e=H.get(k);if(!e)H.set(k,e=[0,0,0,0]);e[0]++;e[1]+=o[0];e[2]+=o[1];e[3]+=o[2]}
+  const out=[];for(const e of [...H.values()].sort((a,b)=>b[0]-a[0])){const c=[e[1]/e[0],e[2]/e[0],e[3]/e[0]],t=out.find(t=>near(t.c,c)<1);if(t)t.n+=e[0];else out.push({n:e[0],c})}
+  return out.sort((a,b)=>b.n-a.n).slice(0,3).map(t=>t.c);
+}
+const spread=(M,a,b,c)=>a*(M[0]*a+2*M[1]*b+2*M[2]*c)+b*(M[3]*b+2*M[4]*c)+M[5]*c*c;
+// value at x,y from a coarse grid
+const mix=(T,gw,u,v)=>{const i=u|0,j=v|0,p=u-i,q=v-j,a=j*gw+i;return (T[a]*(1-p)+T[a+1]*p)*(1-q)+(T[a+gw]*(1-p)+T[a+gw+1]*p)*q};
+// fill empty grid cells from their neighbours
+function fill(T,gw,gh){for(let go=1;go;){go=0;const U=T.slice();for(let i=0;i<T.length;i++)if(isNaN(T[i])){let s=0,m=0;const x=i%gw,y=i/gw|0;for(const [a,b] of [[-1,0],[1,0],[0,-1],[0,1]]){const X=x+a,Y=y+b;if(X>=0&&Y>=0&&X<gw&&Y<gh&&!isNaN(T[Y*gw+X])){s+=T[Y*gw+X];m++}}if(m){U[i]=s/m;go=1}}T.set(U)}return T}
+// How different is every pixel from the table around it? Result: 200 = like the pieces nearby, 0 = table
+// quick: fewer samples, for live pictures
+function against(f,table,quick){
+  const {w,h,data}=f,n=w*h,g=Math.round(Math.max(w,h)/34),gw=Math.ceil(w/g)+1,gh=Math.ceil(h/g)+1,st=Math.max(2,Math.round(g/(quick?6:9))),o=[0,0,0],need=quick?5:12;
+  const P=[];for(let y=st>>1;y<h;y+=st)for(let x=st>>1;x<w;x+=st){look(data,4*(y*w+x),o);P.push([x,y,o[0],o[1],o[2]])}
+  let F=null,M=null,had=0;
+  for(let round=0;round<12;round++){ // spreads step by step into brighter and darker parts; first by the table colour, then by the table seen around each spot
+    const cell=Array.from({length:gw*gh},()=>[[],[],[]]),ok=[];
+    for(const s of P){if(round){const u=s[0]/g,v=s[1]/g;if(spread(M,s[2]-mix(F[0],gw,u,v),s[3]-mix(F[1],gw,u,v),s[4]-mix(F[2],gw,u,v))>9)continue}else if(near(table,[s[2],s[3],s[4]])>1.3)continue;
+      ok.push(s);const c=cell[Math.round(s[1]/g)*gw+Math.round(s[0]/g)];c[0].push(s[2]);c[1].push(s[3]);c[2].push(s[4])}
+    if(ok.length<P.length*.04)return null;const done=round>1&&ok.length<had*(quick?1.04:1.01);had=ok.length;
+    F=[0,1,2].map(k=>Float32Array.from(cell,c=>c[k].length>=need?med(c[k]):NaN));
+    // a table changes gently: spots that stand out from their surroundings are pieces, not table
+    const odd=[];for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const e=j*gw+i;if(isNaN(F[0][e]))continue;const a=[[],[],[]];for(let y=Math.max(0,j-3);y<=Math.min(gh-1,j+3);y++)for(let x=Math.max(0,i-3);x<=Math.min(gw-1,i+3);x++)if(!isNaN(F[0][y*gw+x]))for(let k=0;k<3;k++)a[k].push(F[k][y*gw+x]);if(near(a.map(med),[F[0][e],F[1][e],F[2][e]])>ODD)odd.push(e)}
+    for(const e of odd)for(const T of F)T[e]=NaN;
+    for(const T of F)fill(T,gw,gh);if(isNaN(F[0][0]))return null;
+    // how much the table itself varies
+    const D=ok.map(s=>[0,1,2].map(k=>s[2+k]-mix(F[k],gw,s[0]/g,s[1]/g))),lim=[0,1,2].map(k=>4*Math.max(1.5,med(D.map(d=>Math.abs(d[k])))));
+    const A=[0,0,0,0,0,0];let m=1;for(const d of D){if(Math.abs(d[0])>lim[0]||Math.abs(d[1])>lim[1]||Math.abs(d[2])>lim[2])continue;m++;A[0]+=d[0]*d[0];A[1]+=d[0]*d[1];A[2]+=d[0]*d[2];A[3]+=d[1]*d[1];A[4]+=d[1]*d[2];A[5]+=d[2]*d[2]}
+    M=inverse(A.map((v,i)=>v/m+[4,0,0,4,0,9][i]));if(done)break}
+  // colour difference to the table for the samples, then per spot what the pieces there look like
+  const cell=Array.from({length:gw*gh},()=>[[],[],[]]);
+  for(const s of P){const u=s[0]/g,v=s[1]/g,d=[0,1,2].map(k=>s[2+k]-mix(F[k],gw,u,v));if(spread(M,...d)>FAR*FAR){const c=cell[Math.round(v)*gw+Math.round(u)];for(let k=0;k<3;k++)c[k].push(d[k])}}
+  const Q=[0,1,2].map(()=>new Float32Array(gw*gh).fill(NaN));
+  for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const a=[[],[],[]];for(let y=Math.max(0,j-1);y<=Math.min(gh-1,j+1);y++)for(let x=Math.max(0,i-1);x<=Math.min(gw-1,i+1);x++)for(let k=0;k<3;k++)for(const v of cell[y*gw+x][k])a[k].push(v);if(a[0].length>need)for(let k=0;k<3;k++)Q[k][j*gw+i]=med(a[k])}
+  if(!Q[0].some(v=>v==v))return null;for(const q of Q)fill(q,gw,gh);
+  // W: direction from table to piece, S: how strong
+  const W=[0,1,2].map(()=>new Float32Array(gw*gh)),S=new Float32Array(gw*gh);
+  for(let i=0;i<gw*gh;i++){const a=Q[0][i],b=Q[1][i],c=Q[2][i],l=Math.sqrt(spread(M,a,b,c));S[i]=1/Math.max(FAR*1.6,l);W[0][i]=(M[0]*a+M[1]*b+M[2]*c)/l;W[1][i]=(M[1]*a+M[3]*b+M[4]*c)/l;W[2][i]=(M[2]*a+M[4]*b+M[5]*c)/l}
+  // the same as a plain mix of table and piece colour: gives the exact edge, where hues alone would be too generous
+  const E=[0,1,2,3].map(()=>new Float32Array(gw*gh)),rgb=(a,b,c)=>{const s=Math.exp(c/60)-45,k=(s+45)/300,d=a*k,g=(s+2*b*k)/3,m=s-g;return [(m+d)/2,g,(m-d)/2]};
+  for(let i=0;i<gw*gh;i++){const t=rgb(F[0][i],F[1][i],F[2][i]),q=rgb(F[0][i]+Q[0][i],F[1][i]+Q[1][i],F[2][i]+Q[2][i]),d=q.map((v,k)=>v-t[k]),l=Math.max(100,d[0]**2+d[1]**2+d[2]**2);
+    if(q[0]+q[1]+q[2]<1.15*(t[0]+t[1]+t[2])){E[3][i]=1000;continue} // dark pieces: shiny spots would be cut out, stay with the hues
+    for(let k=0;k<3;k++){E[k][i]=200*d[k]/l;E[3][i]-=200*d[k]*t[k]/l}}
+  const V=new Float32Array(n),X=new Float32Array(n),G=[...F,...W,S,...E],r=G.map(()=>new Float32Array(gw)),z=new Float64Array(11),[r0,r1,r2]=r;
+  for(let y=0;y<h;y++){const v=y/g,j=v|0,q=v-j;for(let k=0;k<11;k++){const T=G[k],R=r[k];for(let i=0;i<gw;i++)R[i]=T[j*gw+i]*(1-q)+T[(j+1)*gw+i]*q}
+    for(let x=0,i=y*w;x<w;x++,i++){const u=x/g,a=u|0,p=u-a,b=1-p;look(data,4*i,o);
+      const d0=o[0]-r0[a]*b-r0[a+1]*p,d1=o[1]-r1[a]*b-r1[a+1]*p,d2=o[2]-r2[a]*b-r2[a+1]*p,l2=spread(M,d0,d1,d2);if(l2<4)continue; // plain table
+      for(let k=3;k<11;k++)z[k]=r[k][a]*b+r[k][a+1]*p;const t=z[3]*d0+z[4]*d1+z[5]*d2;if(t<=0)continue; // the other way: shadow or glare
+      const l=Math.sqrt(l2);V[i]=Math.min(255,200*z[6]*l*Math.min(1,2*t/l));X[i]=Math.max(0,Math.min(V[i],z[7]*data[4*i]+z[8]*data[4*i+1]+z[9]*data[4*i+2]+z[10]))}}
+  // A: generous, to find pieces. B: exact, for the outlines
+  const k=Math.max(1,Math.round(Math.max(w,h)/1100)),A=blur(opened(V,w,h,k),w,h),B=blur(X,w,h);for(let i=0;i<n;i++)if(A[i]<B[i])B[i]=A[i];
+  return {w,h,A,B};
+}
+const ODD=.5,FAR=5; // this many times the usual variation of the table counts as different
+function inverse([a,b,c,e,f,i]){const A=e*i-f*f,B=f*c-b*i,C=b*f-e*c,D=a*A+b*B+c*C;return [A/D,B/D,C/D,(a*i-c*c)/D,(b*c-a*f)/D,(a*e-b*b)/D]}
+// smaller copy, by averaging
+function smaller(f,k){const w=f.w/k|0,h=f.h/k|0,data=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++)for(let c=0;c<3;c++){let s=0;for(let b=0;b<k;b++)for(let a=0;a<k;a++)s+=f.data[4*((y*k+b)*f.w+x*k+a)+c];data[4*(y*w+x)+c]=s/k/k}return {w,h,data}}
+function detectIn(f){
+  const {w,h,A,B}=f,n=w*h,mask=new Uint8Array(n);
+  // dark gaps split pieces, but not the thin seams between joined ones
+  const e=Math.max(1,Math.round(Math.max(w,h)/1000)),dirs=[1,w,w+1,w-1],m=e*(w+1);
+  for(let i=0;i<n;i++)if(A[i]>90){if(B[i]>50)mask[i]=1;else if(i>=m&&i<n-m)for(const d of dirs){let p=0,q=0;for(let k=1;k<=e;k++){if(B[i+d*k]>50)p=1;if(B[i-d*k]>50)q=1}if(p&&q){mask[i]=1;break}}}
   const first=components(mask,w,h,n*.0003),lab=first.lab;
   const list=split(first,mask,w,h,n);
-  const cl=[],regions=[],one=list.filter(c=>!c.edge&&c.a>n*.0008&&c.a<n*.02).map(c=>c.a),big=one.length>4?Math.max(n*.02,med(one)*6):n*.02;
+  const cl=[],regions=[],typ=usual(list,n)||n,big=Math.max(n*.02,typ<n?6*typ:0);
   for(const c of list){
     const reg=c.a>big||(c.edge&&c.a>n*.02);if(reg)regions.push(c);
     const s=[],bg=[];const pad=6,X0=Math.max(0,c.x0-pad),Y0=Math.max(0,c.y0-pad),X1=Math.min(w-1,c.x1+pad),Y1=Math.min(h-1,c.y1+pad);
@@ -390,16 +488,16 @@ function detect(img,opt={}){
   }
   const grab=(c,T)=>{const g=contours((x,y)=>{const i=y*w+x;return (lab[i]&&lab[i]!=c.id)?-1:B[i]-T},Math.max(0,c.x0-8),Math.max(0,c.y0-8),Math.min(w-1,c.x1+8),Math.min(h-1,c.y1+8));return g};
   const pieces=[],blobs=[];
-  const tryLoop=(l,c)=>{const o=resample(l,240),q=corners(o);if(!q||q.s>1.2)return null;
+  const tryLoop=(l,c)=>{const o=resample(l,240),q=corners(o);if(!q||q.s>1.7)return null;
     return {raw:l,out:o,q:q.q,cs:q.s,area:area(l),c}};
   for(const c of cl){const ls=grab(c,c.T).filter(l=>area(l)>n*.0003);let got=0;
     const found=ls.map(l=>tryLoop(l,c)).filter(Boolean);
     // one patch with several outlines may be joined pieces cut apart by the dark seam: joined() decides
     const top=Math.max(...ls.map(area));for(const p of found){pieces.push(p);got=1}
-    if(!got||ls.filter(l=>area(l)>top*.5).length>1)blobs.push(c)}
+    if(!got||c.a>1.5*typ||ls.filter(l=>area(l)>top*.5).length>1)blobs.push(c)}
   // drop size outliers (joined pairs, etc.)
-  if(pieces.length>2){const m=med(pieces.map(p=>p.area));for(let i=pieces.length;i--;)if(pieces[i].area>1.6*m||pieces[i].area<.55*m){blobs.push(pieces[i].c);pieces.splice(i,1)}}
-  return {f,mask,lab,pieces,blobs,regions,w,h,grab};
+  if(pieces.length>2){const m=med(pieces.map(p=>p.area));for(let i=pieces.length;i--;)if(pieces[i].area>1.5*m||pieces[i].area<.55*m){blobs.push(pieces[i].c);pieces.splice(i,1)}}
+  return {f,mask,lab,pieces,blobs:[...new Set(blobs)],regions,w,h,grab};
 }
-root.PZ={blueRed,blur,components,contours,area,resample,corners,sideInfo,detect,med,calibrate,rectifier,rigid,apply,shapes,cat,dist,same,gapEdges,fit,prep,pinches,analyse,suggest,guessScale,place,agree,recalibrate,joined};
+root.PZ={blur,components,contours,area,resample,corners,sideInfo,detect,med,calibrate,rectifier,rigid,apply,shapes,cat,dist,same,gapEdges,fit,prep,pinches,analyse,suggest,guessScale,place,agree,recalibrate,joined};
 })(typeof module!=='undefined'?module.exports:self);

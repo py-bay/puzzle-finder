@@ -26,6 +26,8 @@ Open **[puzzle.pybay.de](https://puzzle.pybay.de)** on your phone. It is free, w
 
 - **Aim at corners of the gap.** Two known edges usually leave one clear match.
   With a single edge, many pieces look alike.
+- **Use a table in another colour.** Dark for light pieces, light for dark ones. See
+  [which colours work](docs/colours.md).
 - **Leave a little space** between the loose pieces, and keep a few of them in view.
 - **Already joined two, three or four pieces?** Scan them as they are. They are
   matched as one big piece.
@@ -33,12 +35,13 @@ Open **[puzzle.pybay.de](https://puzzle.pybay.de)** on your phone. It is free, w
 > [!CAUTION]
 > **Limitations**
 >
-> This was built for one puzzle: light, plain pieces on a wooden table. There, with
-> more than 200 loose pieces scanned, I'd estimate that more than 95 % of the
-> suggestions fitted. Beyond that:
+> This is for plain pieces in one colour, where only the shape helps. With light pieces
+> on a wooden table and more than 200 of them scanned, I'd estimate that more than 95 %
+> of the suggestions fitted. Beyond that:
 >
-> - **Colours:** Green, red, yellow or black pieces, and white or grey tables, will
->   probably not work. Pieces with a colourful picture on them are untested.
+> - **Colours:** Any plain colour should work if the table is clearly different. White on
+>   white or black on black does not. White, black and blue pieces were tested on real photos:
+>   [results by colour and table](docs/colours.md). Pieces with a colourful picture are untested.
 > - **Shapes:** It expects classic pieces with four corners, tabs and sockets, all about
 >   the same size. Random cut, figure-shaped and 3D puzzles are not supported.
 >
@@ -51,8 +54,8 @@ not white. It is four curves.
 
 <img src="docs/how.jpg" width="800" alt="Three steps: a piece with its outline and four corners marked, its four edges drawn as separate curves, and the piece laid into the gap">
 
-1. **Trace.** Light piece, dark wood: the border between them becomes a fine
-   outline, and the four corners split it into edges.
+1. **Trace.** The app learns the colour of your table. Where it ends, a piece begins:
+   that border becomes a fine outline, and the four corners split it into edges.
 2. **Flatten.** Nobody holds a phone perfectly level. All pieces lie flat and are
    about the same size, so the app looks for the camera angle at which that is
    true and removes the tilt.
