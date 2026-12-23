@@ -4,6 +4,8 @@
 [![Image build](https://github.com/py-bay/puzzle-finder/actions/workflows/image.yml/badge.svg?branch=main)](https://github.com/py-bay/puzzle-finder/actions/workflows/image.yml)
 [![License: MIT](https://img.shields.io/github/license/py-bay/puzzle-finder)](LICENSE)
 
+<img src="docs/before-after.jpg" width="800" alt="Before: a puzzle with two large gaps in its white sky and a frustrated face drawn into one of them. After: the finished puzzle and a thumbs up.">
+
 You are stuck on a puzzle where all the pieces look the same. The bird is done,
 the cliff is done, and what is left is sky. White sky. Three hundred pieces of it.
 
@@ -15,8 +17,6 @@ Open **[puzzle.pybay.de](https://puzzle.pybay.de)** on your phone. It is free, w
 **Did it work for you, or not at all?** I'd like to hear both:
 [open an issue](https://github.com/py-bay/puzzle-finder/issues) or write to
 [puzzle.defuse954@passmail.net](mailto:puzzle.defuse954@passmail.net).
-
-<img src="docs/before-after.jpg" width="800" alt="Before: a puzzle with two large gaps in its white sky and a frustrated face drawn into one of them. After: the finished puzzle and a thumbs up.">
 
 ## How to use it
 
