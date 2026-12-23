@@ -26,26 +26,27 @@ Open **[puzzle.pybay.de](https://puzzle.pybay.de)** on your phone. It is free, w
 
 - **Aim at corners of the gap.** Two known edges usually leave one clear match.
   With a single edge, many pieces look alike.
-- **Use a table in another colour.** Dark for light pieces, light for dark ones. See
-  [which colours work](docs/colours.md).
+- **Use a table in another colour.** Dark for light pieces, light for dark ones.
 - **Leave a little space** between the loose pieces, and keep a few of them in view.
 - **Already joined two, three or four pieces?** Scan them as they are. They are
   matched as one big piece.
 
+<img src="docs/colours.jpg" width="800" alt="White, black and blue pieces on leather, velvet, wood and a beige stool. Recognised pieces are outlined in green, joined ones in pink">
+
+Real photos with the pieces the app found: single ones in green, joined ones in pink.
+[Results by colour and table](docs/colours.md)
+
 > [!CAUTION]
 > **Limitations**
 >
-> This is for plain pieces in one colour, where only the shape helps. With light pieces
-> on a wooden table and more than 200 of them scanned, I'd estimate that more than 95 %
-> of the suggestions fitted. Beyond that:
->
-> - **Colours:** Any plain colour should work if the table is clearly different. White on
->   white or black on black does not. White, black and blue pieces were tested on real photos:
->   [results by colour and table](docs/colours.md). Pieces with a colourful picture are untested.
-> - **Shapes:** It expects classic pieces with four corners, tabs and sockets, all about
->   the same size. Random cut, figure-shaped and 3D puzzles are not supported.
->
-> It does what I needed, so I'm not planning to extend it for now.
+> - **Colours:** Made for plain pieces in one colour. The table has to be clearly
+>   different: white on white or black on black does not work. Pieces with a colourful
+>   picture are untested.
+> - **Shapes:** Classic pieces with four corners, tabs and sockets, all about the same
+>   size. No random cut, figure-shaped or 3D puzzles.
+> - **Accuracy:** With more than 200 light pieces on a wooden table, I'd estimate that
+>   more than 95 % of the suggestions fitted. Other colours are recognised, but their
+>   suggestions have hardly been tried on a real puzzle yet.
 
 ## How it works
 
