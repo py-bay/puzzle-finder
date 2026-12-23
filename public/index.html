@@ -174,7 +174,7 @@ W.onmessage=e=>{const m=e.data;if('count' in m)count(m.count);
   if(m.pieces.some(p=>p.id)&&frame&&frame.id==m.id)keepSnap(m.id,frame.still);
   prune(m.snaps);
   if(m.error)say('That picture could not be read. Try again.');
-  else if(!m.enough)hint(mode=='scan'?'Need at least 5 separate pieces in view, on a plain table in another colour':'Keep a few scanned loose pieces in view as well');
+  else if(!m.enough)hint(mode=='scan'?'Need at least 5 separate pieces in view, on the wood':'Keep a few scanned loose pieces in view as well');
   else if(mode=='scan'){const nw=m.pieces.filter(p=>!p.ok).length;hint(nw?'Hold on, learning '+nw+' new…':m.pieces.length+' pieces recognised. Move on.')}
   else if(m.spots){
     let s=m.spots.filter(s=>s.cands.length);
