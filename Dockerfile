@@ -1,4 +1,5 @@
-FROM nginxinc/nginx-unprivileged:stable-alpine
+# nginx.org publishes this image on ghcr.io; the Docker Hub copy stopped in Oct 2026.
+FROM ghcr.io/nginx/nginx-unprivileged:1.31.11-alpine-slim
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY public/ /usr/share/nginx/html/
 # show the deployed version on the start page
